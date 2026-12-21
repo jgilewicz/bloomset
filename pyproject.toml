@@ -1,7 +1,40 @@
 [project]
 name = "bloomset"
-version = "0.1.0"
-description = "Add your description here"
+version = "0.0.1"
+description = "Generative dataset augmentation with SANA diffusion transformers and LoRA, for PyTorch."
 readme = "README.md"
-requires-python = ">=3.14"
-dependencies = []
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = [
+    "accelerate>=1.16.0",
+    "diffusers>=0.43.0",
+    "peft>=0.22.0",
+    "safetensors>=0.8.0",
+    "torch>=2.16.0",
+    "torchvision>=0.29.2",
+    "transformers>=5.27.1",
+]
+
+[project.urls]
+Repository = "https://github.com/jgilewicz/bloomset"
+
+[build-system]
+requires = ["uv_build>=0.11.6,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+]
+
+[tool.ruff]
+line-length = 80
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ty.environment]
+python-version = "3.11"

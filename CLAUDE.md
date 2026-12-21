@@ -1,0 +1,31 @@
+# bloomset
+
+- Python library on PyPI: generative dataset augmentation (SANA + LoRA, PyTorch)
+- Stack: Python >=3.11 (dev 3.13), uv, `uv_build`, ruff, ty, pytest, prek, just
+
+## Layout
+
+- `src/bloomset/`: package, `__init__.py` exposes `__version__` only
+- `tests/`: mirrors the package
+- `.github/workflows/`: `ci.yml` (PR + main), `release.yml` (tag `v*`, name registered on PyPI)
+
+## Commands
+
+- `uv sync`: install deps and dev group
+- `just check`: ruff check, ruff format --check, ty check, pytest -q
+- `just build`: `uv build`
+- `prek run --all-files`: hooks
+- `zizmor .github/workflows/`: workflow lint
+
+## Rules
+
+- Runtime deps use `>=` lower bounds only, exact versions live in `uv.lock`
+- Version lives in `pyproject.toml` and `src/bloomset/__init__.py`, keep both in sync
+- CI uses `UV_TORCH_BACKEND=cpu` to avoid CUDA wheels
+- GitHub actions pinned by full SHA with version comment
+
+## Release
+
+- Bump version in both files, merge to main
+- `git tag vX.Y.Z && git push origin vX.Y.Z`
+- Release workflow fails if tag != pyproject version, publishes via Trusted Publishing (`pypi` environment)
