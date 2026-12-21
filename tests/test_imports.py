@@ -1,17 +1,21 @@
-from importlib.metadata import version
+from importlib import import_module
 
-import safetensors
+import pytest
 from diffusers import SanaPipeline
 from peft import LoraConfig
 
 import bloomset
 
 
-def test_version_matches_package_metadata() -> None:
-    assert bloomset.__version__ == version("bloomset")
+def test_version_is_set() -> None:
+    assert bloomset.__version__.count(".") == 2
 
 
-def test_sana_lora_stack_imports() -> None:
-    assert SanaPipeline.__name__ == "SanaPipeline"
+def test_sana_and_lora_classes_usable() -> None:
+    assert issubclass(SanaPipeline, object)
     assert LoraConfig(r=4).r == 4
-    assert safetensors.__version__
+
+
+@pytest.mark.parametrize("module", ["accelerate", "safetensors", "torchvision"])
+def test_other_runtime_deps_import(module: str) -> None:
+    import_module(module)

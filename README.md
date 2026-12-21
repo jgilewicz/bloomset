@@ -21,7 +21,7 @@ just build   # sdist + wheel
 
 ## Release
 
-- Bump `version` in `pyproject.toml` and `src/bloomset/__init__.py`
+- Bump `version` in `pyproject.toml` (single source, `__version__` reads package metadata)
 - Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`
 - `release.yml` builds, checks tag == version, publishes via PyPI Trusted Publishing
 

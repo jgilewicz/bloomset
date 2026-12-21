@@ -20,12 +20,12 @@
 ## Rules
 
 - Runtime deps use `>=` lower bounds only, exact versions live in `uv.lock`
-- Version lives in `pyproject.toml` and `src/bloomset/__init__.py`, keep both in sync
-- CI uses `UV_TORCH_BACKEND=cpu` to avoid CUDA wheels
+- Version lives only in `pyproject.toml`, `__version__` reads package metadata
+- CI installs locked versions via `uv export` with `UV_TORCH_BACKEND=cpu` (no CUDA wheels)
 - GitHub actions pinned by full SHA with version comment
 
 ## Release
 
-- Bump version in both files, merge to main
+- Bump version in `pyproject.toml`, merge to main
 - `git tag vX.Y.Z && git push origin vX.Y.Z`
-- Release workflow fails if tag != pyproject version, publishes via Trusted Publishing (`pypi` environment)
+- Release workflow runs CI, fails if tag != pyproject version, publishes via Trusted Publishing (`pypi` environment)
