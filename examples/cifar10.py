@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import torch
 from torch.utils.data import DataLoader
 from torchvision import transforms
 from torchvision.datasets import CIFAR10
@@ -20,7 +21,15 @@ def main() -> None:
         if all(count >= 20 for count in counts.values()):
             break
 
-    bloomset = Bloomset(model="sana-sprint-1.6b", output_dir=Path("out"))
+    if torch.cuda.is_available():
+        device = "cuda"
+    elif torch.backends.mps.is_available():
+        device = "mps"
+    else:
+        device = "cpu"
+    bloomset = Bloomset(
+        model="sana-sprint-0.6b", output_dir=Path("out"), device=device
+    )
     bloomset.fit(data_dir)
 
     transform = transforms.Compose(

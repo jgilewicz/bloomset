@@ -8,7 +8,7 @@
   <p>Generative dataset augmentation with SANA-Sprint LoRA fine-tuning for PyTorch</p>
   <p>
     <a href="https://pypi.org/project/bloomset/"><img src="https://img.shields.io/pypi/v/bloomset" alt="PyPI version"></a>
-    <a href="https://pypi.org/project/bloomset/"><img src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fjgilewicz%2Fbloomset%2Fmain%2Fpyproject.toml" alt="Python versions"></a>
+    <a href="https://pypi.org/project/bloomset/"><img src="https://img.shields.io/pypi/pyversions/bloomset" alt="Python versions"></a>
     <a href="https://github.com/jgilewicz/bloomset/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jgilewicz/bloomset/ci.yml?branch=main&label=ci" alt="CI status"></a>
     <a href="https://github.com/jgilewicz/bloomset/blob/main/LICENSE"><img src="https://img.shields.io/pypi/l/bloomset" alt="License: Apache-2.0"></a>
     <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
@@ -31,6 +31,8 @@ pip install bloomset
 ```bash
 uv add bloomset
 ```
+
+- Pass `device="mps"` to run on Apple Silicon (not benchmarked)
 
 ## Quickstart
 
@@ -117,11 +119,14 @@ Keyword overrides map directly to the dataclasses in [src/bloomset/config/schema
 
 ## Hardware notes
 
-Measured on an H100 at 512 px with 300 LoRA steps on a CIFAR-10 subset:
+Measured on an H100 at 512 px, CIFAR-10 subset (3 classes, 20 images each), default steps (75 for `sana-sprint-0.6b`, 150 for `sana-sprint-1.6b`), cold `torch.compile` cache, `fit` then `augment(per_class=8)` on one instance:
 
-- Peak VRAM: 6.3 GB for both `sana-sprint-0.6b` and `sana-sprint-1.6b`
-- Step time: 0.23 s (`sana-sprint-0.6b`) and 0.16 s (`sana-sprint-1.6b`)
-- `fit` runtime: about 1.5 min
+| Model | `fit` | `augment` | Total | Step time |
+|---|---|---|---|---|
+| `sana-sprint-0.6b` | 36 s | 5 s | 41 s | 0.055 s |
+| `sana-sprint-1.6b` | 38 s | 4 s | 42 s | 0.039 s |
+
+- Peak VRAM: 6.3 GB for both models (encoding and caching phase), training loop 2.1 GB (`sana-sprint-0.6b`) and 4.5 GB (`sana-sprint-1.6b`)
 - On CUDA, transformer blocks are compiled with `torch.compile` for training only, generation runs eager
 - Model weights are downloaded from Hugging Face on first use
 
