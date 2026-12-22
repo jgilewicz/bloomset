@@ -11,3 +11,5 @@ LOSS_LOG_NAME = "losses.jsonl"
 SAMPLES_METADATA_NAME = "metadata.jsonl"
 FINETUNE_CONFIG_NAME = "finetune_config.json"
 METADATA_REQUIRED_FIELDS = ("file_name", "label", "class_name")
+CACHE_BATCH_SIZE = 16
+CACHE_GPU_MAX_BYTES = 1024**3

@@ -98,7 +98,7 @@ def test_adapter_path_that_is_a_file_is_rejected(store: LocalStore) -> None:
         Trainer(FakeModel(), store, FinetuneConfig(steps=1)).train()
 
 
-def test_cuda_run_logs_peak_vram_on_last_line_only(
+def test_cuda_run_logs_cache_and_train_peaks_on_last_line_only(
     store: LocalStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class CudaParam(torch.nn.Parameter):
@@ -131,21 +131,68 @@ def test_cuda_run_logs_peak_vram_on_last_line_only(
         for line in store.loss_log_path.read_text().splitlines()
     ]
     assert [r.get("peak_vram_gb") for r in rows] == [None, None, 2.0]
-    assert calls == ["reset cuda:1", "peak cuda:1"]
+    assert [r.get("peak_vram_cache_gb") for r in rows] == [None, None, 2.0]
+    assert calls == [
+        "reset cuda:1",
+        "peak cuda:1",
+        "reset cuda:1",
+        "peak cuda:1",
+    ]
 
 
-def test_images_are_cropped_to_resolution(store: LocalStore) -> None:
+def test_each_image_and_prompt_is_encoded_once(store: LocalStore) -> None:
     seen: list[torch.Tensor] = []
+    encoded: list[str] = []
 
     class Spy(FakeModel):
-        def training_loss(
-            self, images: torch.Tensor, prompts: list[str]
-        ) -> torch.Tensor:
+        def encode_images(self, images: torch.Tensor) -> torch.Tensor:
             seen.append(images)
-            return super().training_loss(images, prompts)
+            return super().encode_images(images)
+
+        def encode_prompts(
+            self, prompts: list[str]
+        ) -> tuple[torch.Tensor, torch.Tensor]:
+            encoded.extend(prompts)
+            return super().encode_prompts(prompts)
 
     Trainer(
-        Spy(), store, FinetuneConfig(steps=1, batch_size=2, resolution=16)
+        Spy(), store, FinetuneConfig(steps=6, batch_size=2, resolution=16)
     ).train()
-    assert seen[0].shape == (2, 3, 16, 16)
+    assert sum(len(batch) for batch in seen) == 4
+    assert seen[0].shape[1:] == (3, 16, 16)
     assert 0.0 <= seen[0].min() and seen[0].max() <= 1.0
+    assert len(encoded) == len(set(encoded)) == 2
+
+
+def test_encoders_are_offloaded_for_the_loop_and_restored(
+    store: LocalStore,
+) -> None:
+    class Spy(FakeModel):
+        def training_loss(
+            self,
+            latents: torch.Tensor,
+            embeds: torch.Tensor,
+            mask: torch.Tensor,
+        ) -> torch.Tensor:
+            self.encoder_moves.append("step")
+            return super().training_loss(latents, embeds, mask)
+
+    model = Spy()
+    Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
+    assert model.encoder_moves == ["offload", "step", "step", "restore"]
+
+
+def test_encoders_are_restored_when_training_fails(store: LocalStore) -> None:
+    class Failing(FakeModel):
+        def training_loss(
+            self,
+            latents: torch.Tensor,
+            embeds: torch.Tensor,
+            mask: torch.Tensor,
+        ) -> torch.Tensor:
+            raise RuntimeError("boom")
+
+    model = Failing()
+    with pytest.raises(RuntimeError, match="boom"):
+        Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
+    assert model.encoder_moves == ["offload", "restore"]

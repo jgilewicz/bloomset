@@ -9,7 +9,12 @@ from PIL import Image
 from torchvision.transforms import v2
 
 from bloomset.config import FinetuneConfig
-from bloomset.constants import FINETUNE_CONFIG_NAME
+from bloomset.constants import (
+    CACHE_BATCH_SIZE,
+    CACHE_GPU_MAX_BYTES,
+    FINETUNE_CONFIG_NAME,
+)
+from bloomset.finetune.cache import TrainingCache
 from bloomset.models.base import IBaseModel
 from bloomset.store import IArtifactStore
 
@@ -35,30 +40,19 @@ class Trainer:
         optimizer = torch.optim.AdamW(params, lr=config.learning_rate)
         device = params[0].device
         on_cuda = device.type == "cuda"
+
         if on_cuda:
             torch.cuda.reset_peak_memory_stats(device)
-        sampler = torch.Generator().manual_seed(config.seed)
-
-        adapter_dir.mkdir(parents=True, exist_ok=True)
-        with store.loss_log_path.open("w", encoding="utf-8") as log:
-            for step in range(config.steps):
-                start = self._now(device)
-                images, prompts = self._sample_batch(rows, sampler)
-                loss = self.model.training_loss(images, prompts)
-                loss.backward()
-                optimizer.step()
-                optimizer.zero_grad()
-
-                record: dict[str, Any] = {
-                    "step": step,
-                    "loss": float(loss.item()),
-                    "time_s": self._now(device) - start,
-                }
-                if on_cuda and step == config.steps - 1:
-                    peak = torch.cuda.max_memory_allocated(device)
-                    record["peak_vram_gb"] = peak / 1e9
-                log.write(json.dumps(record) + "\n")
-                log.flush()
+        cache = self._build_cache(rows)
+        cache_peak = self._peak_gb(device) if on_cuda else None
+        self.model.offload_encoders()
+        try:
+            if on_cuda:
+                torch.cuda.reset_peak_memory_stats(device)
+            adapter_dir.mkdir(parents=True, exist_ok=True)
+            self._run_loop(cache, optimizer, device, cache_peak)
+        finally:
+            self.model.restore_encoders()
 
         self.model.save_adapter(adapter_dir)
         (adapter_dir / FINETUNE_CONFIG_NAME).write_text(
@@ -103,19 +97,74 @@ class Trainer:
             raise ValueError(f"training metadata {path} is empty, {hint}")
         return rows
 
-    def _sample_batch(
-        self, rows: list[dict[str, Any]], sampler: torch.Generator
-    ) -> tuple[torch.Tensor, list[str]]:
-        picks = torch.randint(
-            len(rows), (self.config.batch_size,), generator=sampler
-        ).tolist()
-        images = torch.stack(
-            [
-                self._load_image(self.store.train_dir / rows[i]["file_name"])
-                for i in picks
-            ]
+    @staticmethod
+    def _peak_gb(device: torch.device) -> float:
+        return torch.cuda.max_memory_allocated(device) / 1e9
+
+    def _run_loop(
+        self,
+        cache: TrainingCache,
+        optimizer: torch.optim.Optimizer,
+        device: torch.device,
+        cache_peak: float | None,
+    ) -> None:
+        config = self.config
+        sampler = torch.Generator().manual_seed(config.seed)
+        with self.store.loss_log_path.open("w", encoding="utf-8") as log:
+            for step in range(config.steps):
+                start = self._now(device)
+                picks = torch.randint(
+                    len(cache.prompt_index),
+                    (config.batch_size,),
+                    generator=sampler,
+                ).tolist()
+                loss = self.model.training_loss(*cache.batch(picks))
+                loss.backward()
+                optimizer.step()
+                optimizer.zero_grad()
+
+                record: dict[str, Any] = {
+                    "step": step,
+                    "loss": float(loss.item()),
+                    "time_s": self._now(device) - start,
+                }
+                if cache_peak is not None and step == config.steps - 1:
+                    record["peak_vram_cache_gb"] = cache_peak
+                    record["peak_vram_gb"] = self._peak_gb(device)
+                log.write(json.dumps(record) + "\n")
+                log.flush()
+
+    def _build_cache(self, rows: list[dict[str, Any]]) -> TrainingCache:
+        step = CACHE_BATCH_SIZE
+        latents: list[torch.Tensor] = []
+        for i in range(0, len(rows), step):
+            images = torch.stack(
+                [
+                    self._load_image(self.store.train_dir / row["file_name"])
+                    for row in rows[i : i + step]
+                ]
+            )
+            encoded = self.model.encode_images(images)
+            device = encoded.device
+            latents.append(encoded.cpu())
+        texts = list(dict.fromkeys(row["text"] for row in rows))
+        embeds: list[torch.Tensor] = []
+        masks: list[torch.Tensor] = []
+        for i in range(0, len(texts), step):
+            embed, mask = self.model.encode_prompts(texts[i : i + step])
+            embeds.append(embed.cpu())
+            masks.append(mask.cpu())
+        position = {text: i for i, text in enumerate(texts)}
+        cache = TrainingCache(
+            torch.cat(latents),
+            torch.cat(embeds),
+            torch.cat(masks),
+            torch.tensor([position[row["text"]] for row in rows]),
+            device,
         )
-        return images, [rows[i]["text"] for i in picks]
+        return (
+            cache.to(device) if cache.nbytes <= CACHE_GPU_MAX_BYTES else cache
+        )
 
     def _load_image(self, path: Path) -> torch.Tensor:
         resolution = self.config.resolution

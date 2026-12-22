@@ -65,7 +65,9 @@ def test_train_step_updates_only_lora(model: SanaSprintModel) -> None:
     before = _base_checksum(model)
     lora_before = [p.detach().clone() for p in model.trainable_parameters()]
     optimizer = torch.optim.AdamW(model.trainable_parameters(), lr=1e-3)
-    loss = model.training_loss(torch.rand(2, 3, 512, 512), ["a rose", "a fern"])
+    latents = model.encode_images(torch.rand(2, 3, 512, 512))
+    embeds, mask = model.encode_prompts(["a rose", "a fern"])
+    loss = model.training_loss(latents, embeds, mask)
     loss.backward()
     optimizer.step()
     assert torch.isfinite(loss)

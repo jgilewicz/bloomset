@@ -12,6 +12,7 @@ class FakeModel:
     def __init__(self) -> None:
         self.linear: torch.nn.Linear | None = None
         self.loaded: list[list[float]] | None = None
+        self.encoder_moves: list[str] = []
 
     def add_lora(self, rank: int, alpha: int) -> None:
         self.linear = torch.nn.Linear(3, 1)
@@ -20,12 +21,27 @@ class FakeModel:
         assert self.linear is not None, "call add_lora first"
         return iter(self.linear.parameters())
 
+    def encode_images(self, images: torch.Tensor) -> torch.Tensor:
+        return images.mean(dim=(2, 3))
+
+    def encode_prompts(
+        self, prompts: list[str]
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        embeds = torch.tensor([[float(len(p))] for p in prompts])
+        return embeds, torch.ones_like(embeds, dtype=torch.long)
+
+    def offload_encoders(self) -> None:
+        self.encoder_moves.append("offload")
+
+    def restore_encoders(self) -> None:
+        self.encoder_moves.append("restore")
+
     def training_loss(
-        self, images: torch.Tensor, prompts: list[str]
+        self, latents: torch.Tensor, embeds: torch.Tensor, mask: torch.Tensor
     ) -> torch.Tensor:
         assert self.linear is not None, "call add_lora first"
-        target = torch.full((images.shape[0], 1), 0.5)
-        return (self.linear(images.mean(dim=(2, 3))) - target).pow(2).mean()
+        target = 0.5 + 0.01 * embeds * mask
+        return (self.linear(latents) - target).pow(2).mean()
 
     def save_adapter(self, path: Path) -> None:
         assert self.linear is not None, "call add_lora first"
