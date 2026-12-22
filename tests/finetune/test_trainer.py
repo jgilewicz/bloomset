@@ -10,7 +10,7 @@ from PIL import Image
 from bloomset.config import DataConfig, FinetuneConfig
 from bloomset.constants import FINETUNE_CONFIG_NAME
 from bloomset.data import prepare_training_set
-from bloomset.finetune import finetune
+from bloomset.finetune import Trainer
 from bloomset.store import LocalStore
 
 
@@ -36,7 +36,7 @@ def test_finetune_writes_loss_log_adapter_and_config(store: LocalStore) -> None:
         steps=20, batch_size=2, resolution=16, learning_rate=0.05
     )
     model = FakeModel()
-    adapter_dir = finetune(model, store, config)
+    adapter_dir = Trainer(model, store, config).train()
 
     lines = store.loss_log_path.read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["step"] for line in lines] == list(range(20))
@@ -53,11 +53,11 @@ def test_finetune_writes_loss_log_adapter_and_config(store: LocalStore) -> None:
 
 def test_same_seed_gives_same_losses(store: LocalStore, tmp_path: Path) -> None:
     config = FinetuneConfig(steps=5, batch_size=2, resolution=16)
-    finetune(FakeModel(), store, config)
+    Trainer(FakeModel(), store, config).train()
     other = LocalStore(tmp_path / "run2")
     other.root.mkdir()
     (other.root / "train").symlink_to(store.train_dir)
-    finetune(FakeModel(), other, config)
+    Trainer(FakeModel(), other, config).train()
     assert _losses(other) == _losses(store)
 
 
@@ -70,14 +70,14 @@ def test_missing_or_empty_metadata_names_prepare_training_set(
         store.train_dir.mkdir()
         store.train_metadata_path.write_text(content)
     with pytest.raises(ValueError, match="prepare_training_set"):
-        finetune(FakeModel(), store, FinetuneConfig(steps=1))
+        Trainer(FakeModel(), store, FinetuneConfig(steps=1)).train()
 
 
 def test_non_empty_adapter_dir_is_rejected(store: LocalStore) -> None:
     store.adapter_dir.mkdir()
     (store.adapter_dir / "old.bin").write_bytes(b"x")
     with pytest.raises(ValueError, match="not empty"):
-        finetune(FakeModel(), store, FinetuneConfig(steps=1))
+        Trainer(FakeModel(), store, FinetuneConfig(steps=1)).train()
 
 
 @pytest.mark.parametrize("field", ["steps", "batch_size", "resolution"])
@@ -86,7 +86,7 @@ def test_invalid_config_is_rejected_before_touching_model(
 ) -> None:
     model = FakeModel()
     with pytest.raises(ValueError, match=field):
-        finetune(model, store, FinetuneConfig(**{field: 0}))
+        Trainer(model, store, FinetuneConfig(**{field: 0})).train()
     assert model.linear is None
     assert not store.adapter_dir.exists()
 
@@ -94,7 +94,7 @@ def test_invalid_config_is_rejected_before_touching_model(
 def test_adapter_path_that_is_a_file_is_rejected(store: LocalStore) -> None:
     store.adapter_dir.write_bytes(b"x")
     with pytest.raises(ValueError, match="is a file"):
-        finetune(FakeModel(), store, FinetuneConfig(steps=1))
+        Trainer(FakeModel(), store, FinetuneConfig(steps=1)).train()
 
 
 def test_cuda_run_logs_peak_vram_on_last_line_only(
@@ -123,7 +123,7 @@ def test_cuda_run_logs_peak_vram_on_last_line_only(
         "max_memory_allocated",
         lambda device: calls.append(f"peak {device}") or 2_000_000_000,
     )
-    finetune(CudaModel(), store, FinetuneConfig(steps=3, resolution=16))
+    Trainer(CudaModel(), store, FinetuneConfig(steps=3, resolution=16)).train()
     rows = [
         json.loads(line)
         for line in store.loss_log_path.read_text().splitlines()
@@ -142,6 +142,8 @@ def test_images_are_cropped_to_resolution(store: LocalStore) -> None:
             seen.append(images)
             return super().training_loss(images, prompts)
 
-    finetune(Spy(), store, FinetuneConfig(steps=1, batch_size=2, resolution=16))
+    Trainer(
+        Spy(), store, FinetuneConfig(steps=1, batch_size=2, resolution=16)
+    ).train()
     assert seen[0].shape == (2, 3, 16, 16)
     assert 0.0 <= seen[0].min() and seen[0].max() <= 1.0
