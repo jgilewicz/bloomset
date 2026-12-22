@@ -8,7 +8,7 @@ from typing import Any
 class FinetuneConfig:
     rank: int = 2
     alpha: int = 2
-    steps: int = 300
+    steps: int = 75
     learning_rate: float = 1e-4
     resolution: int = 512
     batch_size: int = 1
