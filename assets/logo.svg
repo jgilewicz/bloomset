@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="bloomset logo">
+  <defs>
+    <linearGradient id="bs-teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="bs-indigo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a5b4fc"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="bs-amber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Diagonal petal tiles (blooming synthetic samples) -->
+  <g fill="url(#bs-indigo)">
+    <rect x="24" y="24" width="32" height="32" rx="10" transform="rotate(45 40 40)"/>
+    <rect x="72" y="24" width="32" height="32" rx="10" transform="rotate(45 88 40)"/>
+    <rect x="72" y="72" width="32" height="32" rx="10" transform="rotate(45 88 88)"/>
+    <rect x="24" y="72" width="32" height="32" rx="10" transform="rotate(45 40 88)"/>
+  </g>
+
+  <!-- Cardinal petal tiles (with subtle gap separation) -->
+  <g fill="url(#bs-teal)">
+    <rect x="46" y="7" width="36" height="36" rx="11"/>
+    <rect x="85" y="46" width="36" height="36" rx="11"/>
+    <rect x="46" y="85" width="36" height="36" rx="11"/>
+    <rect x="7" y="46" width="36" height="36" rx="11"/>
+  </g>
+
+  <!-- Inner tile highlight hints -->
+  <g fill="#ffffff" fill-opacity="0.28">
+    <rect x="54" y="15" width="20" height="20" rx="5"/>
+    <rect x="93" y="54" width="20" height="20" rx="5"/>
+    <rect x="54" y="93" width="20" height="20" rx="5"/>
+    <rect x="15" y="54" width="20" height="20" rx="5"/>
+  </g>
+
+  <!-- Center 2x2 seed dataset grid -->
+  <g fill="url(#bs-amber)">
+    <rect x="48" y="48" width="14" height="14" rx="4"/>
+    <rect x="66" y="48" width="14" height="14" rx="4"/>
+    <rect x="48" y="66" width="14" height="14" rx="4"/>
+    <rect x="66" y="66" width="14" height="14" rx="4"/>
+  </g>
+</svg>

@@ -16,6 +16,7 @@
   - `models/`: `base.py` `IBaseModel` Protocol, `sana_sprint.py` `SanaSprintModel` (only module importing Diffusers/PEFT), `registry.py` `load_model`, `utils.py` device helpers
   - `store/`: `base.py` `IArtifactStore` Protocol, `local.py` `LocalStore` (paths only, stages create dirs, incl. `train_metadata_path`, `loss_log_path`, `samples_metadata_path`)
   - each subpackage `__init__.py` re-exports its public names
+- `assets/`: README logo (`logo.svg`) and sample output grid (`cifar10_samples.png`)
 - `examples/cifar10.py`: minimal CIFAR-10 usage example (not run by `just check`)
 - `tests/`: mirrors the package 1:1 (`tests/models/`, ...), `tests/fakes.py` `FakeModel` (CPU `IBaseModel`, importable as `fakes`), `test_sana_sprint_gpu.py` and `test_bloomset_gpu.py` are `@pytest.mark.gpu` (skipped without CUDA)
 - `.github/workflows/`: `ci.yml` (PR + main), `release.yml` (tag `v*`, name registered on PyPI)
