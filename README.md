@@ -2,9 +2,33 @@
 
 - Generative dataset augmentation with SANA diffusion transformers and LoRA
 - PyTorch integration, Apache-2.0
-- Status: config, `bloomset.data`, `bloomset.dataset`, SANA-Sprint model wrapper, `bloomset.finetune`, `bloomset.generate`
+- Status: `Bloomset` facade, config, `bloomset.data`, `bloomset.dataset`, SANA-Sprint model wrapper, `bloomset.finetune`, `bloomset.generate`
+
+## Usage
+
+```python
+from pathlib import Path
+from bloomset import Bloomset
+
+ds = Bloomset(model="sana-sprint-1.6b", output_dir=Path("out")).run(
+    Path("data/train"), per_class=8
+)
+img, label = ds[0]
+```
+
+| Parameter | Config | Default | Notes |
+|---|---|---|---|
+| `model` | `Bloomset` | `"sana-sprint-1.6b"` | or `"sana-sprint-0.6b"` |
+| `output_dir` | `Bloomset` | `Path("bloomset_output")` | store root (`config.json`, `train/`, `adapter/`, `samples/`) |
+| `device` | `Bloomset` | `"cuda"` | `"cuda"`, `"mps"`, `"cpu"` |
+| `caption_template`, `captions` | `DataConfig` | `"a photo of a {class_name}"`, `{}` | training prompts |
+| `rank`, `alpha`, `steps`, `learning_rate` | `FinetuneConfig` | `2`, `2`, `300`, `1e-4` | LoRA training |
+| `num_steps`, `guidance_scale` | `GenerateConfig` | `2`, `4.5` | sampling |
+| `resolution`, `batch_size`, `seed` | `FinetuneConfig` + `GenerateConfig` | `512`, `1`/`8`, `42` | shared override applies to both |
 
 ## Layout
+
+- `bloomset.bloomset`: `Bloomset(model, output_dir, device, **overrides)` facade (`fit`, `augment`, `run`)
 
 - `bloomset.config`: `BloomsetConfig`, `DataConfig`, `FinetuneConfig`, `GenerateConfig` (dataclasses, JSON `save`/`load`)
 - `bloomset.data`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)

@@ -1,0 +1,104 @@
+from dataclasses import fields
+from pathlib import Path
+from typing import Any
+
+from torch.utils.data import Dataset
+
+from bloomset.config import (
+    BloomsetConfig,
+    DataConfig,
+    FinetuneConfig,
+    GenerateConfig,
+)
+from bloomset.data import prepare_training_set
+from bloomset.dataset import AugmentedDataset
+from bloomset.finetune import finetune
+from bloomset.generate import generate_samples
+from bloomset.models import IBaseModel, load_model
+from bloomset.store import LocalStore
+
+_FIELD_TARGETS: dict[str, list[str]] = {}
+for _section, _cls in (
+    ("data", DataConfig),
+    ("finetune", FinetuneConfig),
+    ("generate", GenerateConfig),
+):
+    for _field in fields(_cls):
+        _FIELD_TARGETS.setdefault(_field.name, []).append(_section)
+
+
+def _build_config(model: str, overrides: dict[str, Any]) -> BloomsetConfig:
+    sections: dict[str, dict[str, Any]] = {
+        "data": {},
+        "finetune": {},
+        "generate": {},
+    }
+    for name, value in overrides.items():
+        targets = _FIELD_TARGETS.get(name)
+        if targets is None:
+            valid = sorted(_FIELD_TARGETS)
+            raise ValueError(f"unknown override {name!r}; valid names: {valid}")
+        for section in targets:
+            sections[section][name] = value
+    return BloomsetConfig(
+        model=model,
+        data=DataConfig(**sections["data"]),
+        finetune=FinetuneConfig(**sections["finetune"]),
+        generate=GenerateConfig(**sections["generate"]),
+    )
+
+
+class Bloomset:
+    """High-level facade to fine-tune SANA-Sprint and generate samples."""
+
+    def __init__(
+        self,
+        model: str = "sana-sprint-1.6b",
+        output_dir: Path = Path("bloomset_output"),
+        device: str = "cuda",
+        **overrides: Any,
+    ) -> None:
+        self.model = model
+        self.output_dir = Path(output_dir)
+        self.device = device
+        self.store = LocalStore(self.output_dir)
+        self.config = _build_config(model, overrides)
+        self._model: IBaseModel | None = None
+
+    def fit(self, dataset: Path | Dataset[Any]) -> None:
+        prepare_training_set(dataset, self.store, self.config.data)
+        model = load_model(self.model, self.device)
+        finetune(model, self.store, self.config.finetune)
+        self.config.save(self.store.config_path)
+        self._model = model
+
+    def augment(self, per_class: int) -> AugmentedDataset:
+        if self._model is None:
+            if not self.store.config_path.is_file():
+                raise ValueError(
+                    f"no fitted run found at {self.store.config_path}; "
+                    "call fit() first"
+                )
+            if not self.store.adapter_dir.is_dir():
+                raise ValueError(
+                    f"adapter directory {self.store.adapter_dir} not found; "
+                    "call fit() first"
+                )
+            self.config = BloomsetConfig.load(self.store.config_path)
+            model = load_model(self.config.model, self.device)
+            model.load_adapter(self.store.adapter_dir)
+            self._model = model
+        generate_samples(
+            self._model,
+            self.store,
+            self.config.generate,
+            per_class,
+            self.config.model,
+        )
+        return AugmentedDataset(self.store)
+
+    def run(
+        self, dataset: Path | Dataset[Any], per_class: int
+    ) -> AugmentedDataset:
+        self.fit(dataset)
+        return self.augment(per_class)
