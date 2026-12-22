@@ -57,14 +57,43 @@ class AugmentedDataset(Dataset[tuple[Any, int]]):
         return Subset(self, indices)
 
 
+_REQUIRED_FIELDS = ("file_name", "label", "class_name")
+
+
 def _read_rows(path: Path, *, required: bool) -> list[dict[str, Any]]:
     hint = "run prepare_training_set first"
     if not path.is_file():
         if required:
             raise ValueError(f"training metadata {path} not found, {hint}")
         return []
+    rows: list[dict[str, Any]] = []
     lines = path.read_text(encoding="utf-8").splitlines()
-    rows = [json.loads(line) for line in lines if line.strip()]
+    for line_no, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"{path}:{line_no}: invalid JSON ({exc.msg})"
+            ) from exc
+        if not isinstance(row, dict):
+            raise ValueError(f"{path}:{line_no}: expected a JSON object")
+        for key in _REQUIRED_FIELDS:
+            if key not in row:
+                raise ValueError(f"{path}:{line_no}: missing {key!r}")
+        if not isinstance(row["file_name"], str) or not row["file_name"]:
+            raise ValueError(
+                f"{path}:{line_no}: 'file_name' must be a non-empty string"
+            )
+        label = row["label"]
+        if isinstance(label, bool) or not isinstance(label, int):
+            raise ValueError(f"{path}:{line_no}: 'label' must be an int")
+        if not isinstance(row["class_name"], str) or not row["class_name"]:
+            raise ValueError(
+                f"{path}:{line_no}: 'class_name' must be a non-empty string"
+            )
+        rows.append(row)
     if required and not rows:
         raise ValueError(f"training metadata {path} is empty, {hint}")
     return rows
@@ -81,4 +110,7 @@ def _resolve_classes(rows: list[dict[str, Any]]) -> list[str]:
                 f"{by_label[label]!r} vs {name!r}"
             )
         by_label[label] = name
-    return [by_label[label] for label in sorted(by_label)]
+    labels = sorted(by_label)
+    if labels != list(range(len(labels))):
+        raise ValueError(f"labels must be dense 0..{len(labels) - 1}: {labels}")
+    return [by_label[label] for label in labels]

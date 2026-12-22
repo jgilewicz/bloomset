@@ -121,6 +121,36 @@ def test_conflicting_class_names(store: LocalStore) -> None:
         AugmentedDataset(store)
 
 
+def test_non_dense_labels(store: LocalStore) -> None:
+    rows = [
+        json.loads(line)
+        for line in store.samples_metadata_path.read_text().splitlines()
+    ]
+    rows[1]["label"] = 3
+    rows[1]["class_name"] = "iris"
+    _write_jsonl(store.samples_metadata_path, rows)
+    with pytest.raises(ValueError, match="dense"):
+        AugmentedDataset(store)
+
+
+@pytest.mark.parametrize(
+    "bad_line",
+    [
+        "{not json",
+        '["a"]',
+        '{"file_name": "x.png", "label": 0}',
+        '{"file_name": "x.png", "label": true, "class_name": "rose"}',
+        '{"file_name": "", "label": 0, "class_name": "rose"}',
+    ],
+)
+def test_malformed_metadata_row(store: LocalStore, bad_line: str) -> None:
+    path = store.samples_metadata_path
+    first = path.read_text(encoding="utf-8").splitlines()[0]
+    path.write_text(f"{first}\n{bad_line}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=f"{path.name}:2:"):
+        AugmentedDataset(store)
+
+
 def test_dataloader_workers(store: LocalStore) -> None:
     tf = v2.Compose([v2.ToImage(), v2.ToDtype(torch.float32, scale=True)])
     loader = DataLoader(
