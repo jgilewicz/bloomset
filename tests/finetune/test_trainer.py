@@ -180,50 +180,35 @@ def test_each_sample_is_paired_with_its_own_prompt(store: LocalStore) -> None:
 
     config = FinetuneConfig(steps=8, batch_size=2, resolution=16)
     Trainer(Spy(), store, config).train()
-    # rose is red (green 0), tulip is yellow (green 1), prompt length differs
     assert pairs == {(0.0, 17.0), (1.0, 18.0)}
 
 
 def test_weights_are_staged_for_encoding_then_training_and_restored(
     store: LocalStore,
 ) -> None:
-    class Spy(FakeModel):
-        def training_loss(
-            self,
-            latents: torch.Tensor,
-            embeds: torch.Tensor,
-            mask: torch.Tensor,
-        ) -> torch.Tensor:
-            self.moves.append("step")
-            return super().training_loss(latents, embeds, mask)
-
-    model = Spy()
+    model = FakeModel()
     Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
     assert model.moves == ["encoding", "training", "step", "step", "restore"]
 
 
-def test_weights_are_restored_when_training_fails(store: LocalStore) -> None:
-    class Failing(FakeModel):
-        def training_loss(
-            self,
-            latents: torch.Tensor,
-            embeds: torch.Tensor,
-            mask: torch.Tensor,
-        ) -> torch.Tensor:
-            raise RuntimeError("boom")
+@pytest.mark.parametrize(
+    ("failing", "moves"),
+    [
+        ("encode_images", ["encoding", "restore"]),
+        ("training_loss", ["encoding", "training", "restore"]),
+    ],
+)
+def test_weights_are_restored_when_a_stage_fails(
+    store: LocalStore,
+    monkeypatch: pytest.MonkeyPatch,
+    failing: str,
+    moves: list[str],
+) -> None:
+    def boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("boom")
 
-    model = Failing()
+    monkeypatch.setattr(FakeModel, failing, boom)
+    model = FakeModel()
     with pytest.raises(RuntimeError, match="boom"):
         Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
-    assert model.moves == ["encoding", "training", "restore"]
-
-
-def test_weights_are_restored_when_caching_fails(store: LocalStore) -> None:
-    class Failing(FakeModel):
-        def encode_images(self, images: torch.Tensor) -> torch.Tensor:
-            raise RuntimeError("boom")
-
-    model = Failing()
-    with pytest.raises(RuntimeError, match="boom"):
-        Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
-    assert model.moves == ["encoding", "restore"]
+    assert model.moves == moves

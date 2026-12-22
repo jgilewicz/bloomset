@@ -43,6 +43,7 @@ class FakeModel:
         self, latents: torch.Tensor, embeds: torch.Tensor, mask: torch.Tensor
     ) -> torch.Tensor:
         assert self.linear is not None, "call add_lora first"
+        self.moves.append("step")
         target = 0.5 + 0.01 * embeds * mask
         return (self.linear(latents) - target).pow(2).mean()
 
