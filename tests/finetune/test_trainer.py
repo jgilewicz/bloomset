@@ -189,12 +189,8 @@ def test_weights_are_restored_when_a_stage_fails(
     def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("boom")
 
-    if failing:
-        monkeypatch.setattr(FakeModel, failing, boom)
+    monkeypatch.setattr(FakeModel, failing, boom)
     model = FakeModel()
-    config = FinetuneConfig(steps=2, resolution=16)
-    with (
-        pytest.raises(RuntimeError, match="boom") if failing else nullcontext()
-    ):
-        Trainer(model, store, config).train()
+    with pytest.raises(RuntimeError, match="boom"):
+        Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
     assert model.moves == moves
