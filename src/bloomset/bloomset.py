@@ -1,6 +1,6 @@
 from dataclasses import fields
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from torch.utils.data import Dataset
 
@@ -18,43 +18,46 @@ from bloomset.models import IBaseModel, load_model
 from bloomset.store import LocalStore
 
 
-def _build_field_targets() -> dict[str, list[str]]:
-    targets: dict[str, list[str]] = {}
-    for section, cls in (
-        ("data", DataConfig),
-        ("finetune", FinetuneConfig),
-        ("generate", GenerateConfig),
-    ):
-        for field in fields(cls):
-            targets.setdefault(field.name, []).append(section)
-    return targets
-
-
-_FIELD_TARGETS = _build_field_targets()
-
-
-def _build_config(model: str, overrides: dict[str, Any]) -> BloomsetConfig:
-    sections: dict[str, dict[str, Any]] = {
-        "data": {},
-        "finetune": {},
-        "generate": {},
-    }
-    for name, value in overrides.items():
-        targets = _FIELD_TARGETS.get(name)
-        if targets is None:
-            valid = sorted(_FIELD_TARGETS)
-            raise ValueError(f"unknown override {name!r}; valid names: {valid}")
-        for section in targets:
-            sections[section][name] = value
-    return BloomsetConfig(
-        model=model,
-        data=DataConfig(**sections["data"]),
-        finetune=FinetuneConfig(**sections["finetune"]),
-        generate=GenerateConfig(**sections["generate"]),
-    )
-
-
 class Bloomset:
+    @staticmethod
+    def _build_field_targets() -> dict[str, list[str]]:
+        targets: dict[str, list[str]] = {}
+        for section, cls in (
+            ("data", DataConfig),
+            ("finetune", FinetuneConfig),
+            ("generate", GenerateConfig),
+        ):
+            for field in fields(cls):
+                targets.setdefault(field.name, []).append(section)
+        return targets
+
+    _FIELD_TARGETS: ClassVar[dict[str, list[str]]] = _build_field_targets()
+
+    @classmethod
+    def _build_config(
+        cls, model: str, overrides: dict[str, Any]
+    ) -> BloomsetConfig:
+        sections: dict[str, dict[str, Any]] = {
+            "data": {},
+            "finetune": {},
+            "generate": {},
+        }
+        for name, value in overrides.items():
+            targets = cls._FIELD_TARGETS.get(name)
+            if targets is None:
+                valid = sorted(cls._FIELD_TARGETS)
+                raise ValueError(
+                    f"unknown override {name!r}; valid names: {valid}"
+                )
+            for section in targets:
+                sections[section][name] = value
+        return BloomsetConfig(
+            model=model,
+            data=DataConfig(**sections["data"]),
+            finetune=FinetuneConfig(**sections["finetune"]),
+            generate=GenerateConfig(**sections["generate"]),
+        )
+
     def __init__(
         self,
         model: str = "sana-sprint-1.6b",
@@ -67,7 +70,7 @@ class Bloomset:
         self.device = device
         self.store = LocalStore(self.output_dir)
         self._overrides = dict(overrides)
-        self.config = _build_config(model, overrides)
+        self.config = self._build_config(model, overrides)
         self._model: IBaseModel | None = None
 
     def fit(self, dataset: Path | Dataset[Any]) -> None:
