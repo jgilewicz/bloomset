@@ -25,6 +25,7 @@ _DEVICE_AVAILABLE = {
     "cpu": lambda: True,
 }
 _LORA_TARGETS = ["to_q", "to_k", "to_v", "to_out.0"]
+_ADAPTER = "default"
 
 
 class IBaseModel(Protocol):
@@ -58,7 +59,7 @@ def _pipeline_default(name: str) -> Any:
 
 class SanaSprintModel:
     def __init__(self, hf_id: str, device: str = "cuda") -> None:
-        kind = torch.device(device).type
+        kind = device.split(":", 1)[0]
         if kind not in _DEVICE_AVAILABLE:
             raise ValueError(
                 f"unsupported device {device!r}, use one of "
@@ -80,7 +81,15 @@ class SanaSprintModel:
         ):
             module.requires_grad_(False)
 
+    def _require_no_adapter(self) -> None:
+        if getattr(self.pipe.transformer, "peft_config", None):
+            raise RuntimeError(
+                "an adapter is already attached, create a new model "
+                "instance to start from a different adapter"
+            )
+
     def add_lora(self, rank: int, alpha: int) -> None:
+        self._require_no_adapter()
         transformer = self.pipe.transformer
         transformer.add_adapter(
             LoraConfig(
@@ -88,7 +97,8 @@ class SanaSprintModel:
                 lora_alpha=alpha,
                 init_lora_weights="gaussian",
                 target_modules=_LORA_TARGETS,
-            )
+            ),
+            adapter_name=_ADAPTER,
         )
         for param in self.trainable_parameters():
             param.data = param.data.float()
@@ -102,6 +112,11 @@ class SanaSprintModel:
     def training_loss(
         self, images: torch.Tensor, prompts: list[str]
     ) -> torch.Tensor:
+        if len(prompts) != images.shape[0]:
+            raise ValueError(
+                f"got {images.shape[0]} images but {len(prompts)} prompts, "
+                "pass one prompt per image"
+            )
         pipe = self.pipe
         with torch.no_grad():
             pixels = (images * 2 - 1).to(self.device, pipe.vae.dtype)
@@ -139,31 +154,48 @@ class SanaSprintModel:
             raise RuntimeError(
                 "no LoRA to save, call add_lora or load_adapter first"
             )
-        # load_lora_weights names its adapter default_0, not default
-        adapter_name = next(iter(transformer.peft_config))
+        if path.is_file():
+            raise NotADirectoryError(
+                f"{path} is a file, pass a directory to save_adapter"
+            )
         SanaSprintPipeline.save_lora_weights(
             path,
             transformer_lora_layers=get_peft_model_state_dict(
-                transformer, adapter_name=adapter_name
+                transformer, adapter_name=_ADAPTER
             ),
             transformer_lora_adapter_metadata=transformer.peft_config[
-                adapter_name
+                _ADAPTER
             ].to_dict(),
         )
 
     def load_adapter(self, path: Path) -> None:
+        self._require_no_adapter()
         pipe = self.pipe
-        pipe.load_lora_weights(path)
-        # load_lora_weights copies into bf16 params and rounds the fp32 weights
+        transformer = pipe.transformer
+        saved, metadata = pipe.lora_state_dict(
+            str(path), return_lora_metadata=True
+        )
+        pipe.load_lora_into_transformer(
+            saved,
+            transformer=transformer,
+            adapter_name=_ADAPTER,
+            metadata=metadata,
+            _pipeline=pipe,
+        )
+        if not getattr(transformer, "peft_config", None):
+            raise ValueError(
+                f"no transformer LoRA weights in {path}, expected keys "
+                "prefixed with 'transformer.' as written by save_adapter"
+            )
+        # loading copies into bf16 params and rounds the fp32 weights
         for param in self.trainable_parameters():
             param.data = param.data.float()
-        transformer = pipe.transformer
-        saved = pipe.lora_state_dict(str(path))
         set_peft_model_state_dict(
             transformer,
             {k.removeprefix("transformer."): v for k, v in saved.items()},
-            adapter_name=next(iter(transformer.peft_config)),
+            adapter_name=_ADAPTER,
         )
+        transformer.enable_gradient_checkpointing()
 
     def generate(
         self,
@@ -178,6 +210,11 @@ class SanaSprintModel:
         return self.pipe(
             prompt=prompts,
             num_inference_steps=num_steps,
+            intermediate_timesteps=(
+                _pipeline_default("intermediate_timesteps")
+                if num_steps == 2
+                else None
+            ),
             guidance_scale=guidance_scale,
             height=resolution,
             width=resolution,

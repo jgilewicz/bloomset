@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -37,36 +38,61 @@ def _base_checksum(model: SanaSprintModel) -> float:
     )
 
 
-def test_trainable_params_under_one_percent(model: SanaSprintModel) -> None:
+def test_trainable_params_are_attention_lora_under_one_percent(
+    model: SanaSprintModel,
+) -> None:
     trainable = sum(p.numel() for p in model.trainable_parameters())
     total = sum(p.numel() for p in model.pipe.transformer.parameters())
     assert 0 < trainable / total < 0.01
+    lora_names = [
+        n
+        for n, p in model.pipe.transformer.named_parameters()
+        if p.requires_grad
+    ]
+    assert all("lora_" in n for n in lora_names)
+    assert all(
+        re.search(r"\.(to_q|to_k|to_v|to_out\.0)\.", n) for n in lora_names
+    )
+    frozen = [model.pipe.vae, model.pipe.text_encoder]
+    assert not any(p.requires_grad for m in frozen for p in m.parameters())
 
 
 def test_train_step_updates_only_lora(model: SanaSprintModel) -> None:
     before = _base_checksum(model)
+    lora_before = [p.detach().clone() for p in model.trainable_parameters()]
     optimizer = torch.optim.AdamW(model.trainable_parameters(), lr=1e-3)
     loss = model.training_loss(torch.rand(2, 3, 512, 512), ["a rose", "a fern"])
     loss.backward()
     optimizer.step()
     assert torch.isfinite(loss)
     assert _base_checksum(model) == before
+    lora_after = list(model.trainable_parameters())
+    assert not all(
+        torch.equal(a, b) for a, b in zip(lora_before, lora_after, strict=True)
+    )
 
 
 def test_adapter_roundtrip_in_new_instance(
     model: SanaSprintModel, hf_id: str, tmp_path: Path
 ) -> None:
+    params = list(model.trainable_parameters())
+    backup = [p.detach().clone() for p in params]
     with torch.no_grad():
-        for p in model.trainable_parameters():
+        for p in params:
             p.add_(torch.randn_like(p) * 1e-2)
-    fresh = SanaSprintModel(hf_id)
     model.save_adapter(tmp_path / "a")
+    with torch.no_grad():
+        for p, saved_p in zip(params, backup, strict=True):
+            p.copy_(saved_p)
+    fresh = SanaSprintModel(hf_id)
     fresh.load_adapter(tmp_path / "a")
     fresh.save_adapter(tmp_path / "b")
     saved = load_file(tmp_path / "a" / WEIGHTS)
     loaded = load_file(tmp_path / "b" / WEIGHTS)
     assert saved.keys() == loaded.keys()
     assert all(torch.equal(saved[k], loaded[k]) for k in saved)
+    # the saved file must also load in plain Diffusers
+    fresh.pipe.load_lora_weights(tmp_path / "a", adapter_name="plain")
 
 
 def test_generate_one_image(model: SanaSprintModel) -> None:

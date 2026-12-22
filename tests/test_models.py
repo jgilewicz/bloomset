@@ -4,7 +4,7 @@ import sys
 import pytest
 import torch
 
-from bloomset.models import VARIANTS, load_model
+from bloomset.models import VARIANTS, SanaSprintModel, load_model
 
 
 def test_variants_map_to_sana_sprint_repos() -> None:
@@ -18,6 +18,11 @@ def test_variants_map_to_sana_sprint_repos() -> None:
 def test_load_model_unknown_name_lists_known_keys() -> None:
     with pytest.raises(ValueError, match="sana-sprint-0.6b.*sana-sprint-1.6b"):
         load_model("sana-xl")
+
+
+def test_invalid_device_string_lists_valid_devices() -> None:
+    with pytest.raises(ValueError, match="cpu"):
+        SanaSprintModel("unused", device="tpu")
 
 
 @pytest.mark.skipif(torch.cuda.is_available(), reason="cuda present")
