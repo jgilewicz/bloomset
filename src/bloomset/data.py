@@ -35,6 +35,8 @@ def prepare_training_set(
         raise TypeError(
             f"dataset of type {type(dataset).__name__} must implement __len__"
         )
+    if len(dataset) == 0:
+        raise ValueError("dataset is empty; expected at least one image")
 
     captions = {
         name: config.captions[name]
@@ -53,6 +55,10 @@ def prepare_training_set(
         for idx in range(len(dataset)):
             image, raw_label = dataset[idx]
             label = int(raw_label)
+            if not 0 <= label < len(classes):
+                raise ValueError(
+                    f"label {label} is out of range for {len(classes)} classes"
+                )
             class_name = classes[label]
             file_name = f"{class_name}_{counts[class_name]:04d}.png"
             counts[class_name] += 1

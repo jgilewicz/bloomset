@@ -2,7 +2,7 @@
 
 - Generative dataset augmentation with SANA diffusion transformers and LoRA
 - PyTorch integration, Apache-2.0
-- Status: config and interfaces only, no public API yet
+- Status: config, interfaces, and `bloomset.data` only (no training/generation API yet)
 
 ## Layout
 

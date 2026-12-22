@@ -95,3 +95,12 @@ def test_errors(tmp_path: Path) -> None:
     (store.train_dir / "keep.txt").write_text("x", encoding="utf-8")
     with pytest.raises(ValueError, match="empty"):
         prepare_training_set(ds, store, DataConfig())
+
+    with pytest.raises(ValueError, match="empty"):
+        prepare_training_set(
+            _MemDS([], ["rose"]), LocalStore(tmp_path), DataConfig()
+        )
+
+    bad_ds = _MemDS([(torch.rand(3, 4, 4), -1)], ["rose"])
+    with pytest.raises(ValueError, match=r"-1.*1"):
+        prepare_training_set(bad_ds, LocalStore(tmp_path), DataConfig())
