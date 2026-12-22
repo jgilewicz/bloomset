@@ -1,0 +1,177 @@
+import inspect
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import torch
+import torch.nn.functional as F
+from diffusers import SanaSprintPipeline
+from peft import (
+    LoraConfig,
+    get_peft_model_state_dict,
+    set_peft_model_state_dict,
+)
+from PIL import Image
+
+from bloomset.constants import ADAPTER_NAME, LORA_TARGETS
+from bloomset.models.utils import resolve_device
+
+
+class SanaSprintModel:
+    def __init__(self, hf_id: str, device: str = "cuda") -> None:
+        self.device = resolve_device(device)
+        self.pipe = SanaSprintPipeline.from_pretrained(
+            hf_id, dtype=torch.bfloat16
+        ).to(self.device)
+        for module in (
+            self.pipe.transformer,
+            self.pipe.vae,
+            self.pipe.text_encoder,
+        ):
+            module.requires_grad_(False)
+
+    @staticmethod
+    def _pipeline_default(name: str) -> Any:
+        params = inspect.signature(SanaSprintPipeline.__call__).parameters
+        return params[name].default
+
+    def _require_no_adapter(self) -> None:
+        if getattr(self.pipe.transformer, "peft_config", None):
+            raise RuntimeError(
+                "an adapter is already attached, create a new model "
+                "instance to start from a different adapter"
+            )
+
+    def add_lora(self, rank: int, alpha: int) -> None:
+        self._require_no_adapter()
+        transformer = self.pipe.transformer
+        transformer.add_adapter(
+            LoraConfig(
+                r=rank,
+                lora_alpha=alpha,
+                init_lora_weights="gaussian",
+                target_modules=LORA_TARGETS,
+            ),
+            adapter_name=ADAPTER_NAME,
+        )
+        for param in self.trainable_parameters():
+            param.data = param.data.float()
+        transformer.enable_gradient_checkpointing()
+
+    def trainable_parameters(self) -> Iterator[torch.nn.Parameter]:
+        return (
+            p for p in self.pipe.transformer.parameters() if p.requires_grad
+        )
+
+    def training_loss(
+        self, images: torch.Tensor, prompts: list[str]
+    ) -> torch.Tensor:
+        if len(prompts) != images.shape[0]:
+            raise ValueError(
+                f"got {images.shape[0]} images but {len(prompts)} prompts, "
+                "pass one prompt per image"
+            )
+        pipe = self.pipe
+        with torch.no_grad():
+            pixels = (images * 2 - 1).to(self.device, pipe.vae.dtype)
+            latent = pipe.vae.encode(pixels).latent
+            x0 = (latent * pipe.vae.config.scaling_factor).float()
+            embeds, mask = pipe.encode_prompt(
+                prompts,
+                device=self.device,
+                complex_human_instruction=self._pipeline_default(
+                    "complex_human_instruction"
+                ),
+            )
+        noise = torch.randn_like(x0)
+        # sigma doubles as the transformer's scm timestep: the pipeline's
+        # rescaled input latents / sqrt(s^2 + (1-s)^2) is this interpolation
+        sigma = torch.rand(x0.shape[0], device=self.device)
+        s = sigma.view(-1, 1, 1, 1)
+        noisy = (1 - s) * x0 + s * noise
+        guidance = torch.full_like(
+            sigma, self._pipeline_default("guidance_scale")
+        ) * float(pipe.transformer.config.guidance_embeds_scale)
+        pred = pipe.transformer(
+            noisy.to(pipe.transformer.dtype),
+            encoder_hidden_states=embeds,
+            encoder_attention_mask=mask,
+            guidance=guidance.to(embeds.dtype),
+            timestep=sigma,
+            return_dict=False,
+        )[0]
+        return F.mse_loss(pred.float(), noise - x0)
+
+    def save_adapter(self, path: Path) -> None:
+        transformer = self.pipe.transformer
+        if not getattr(transformer, "peft_config", None):
+            raise RuntimeError(
+                "no LoRA to save, call add_lora or load_adapter first"
+            )
+        if path.is_file():
+            raise NotADirectoryError(
+                f"{path} is a file, pass a directory to save_adapter"
+            )
+        SanaSprintPipeline.save_lora_weights(
+            path,
+            transformer_lora_layers=get_peft_model_state_dict(
+                transformer, adapter_name=ADAPTER_NAME
+            ),
+            transformer_lora_adapter_metadata=transformer.peft_config[
+                ADAPTER_NAME
+            ].to_dict(),
+        )
+
+    def load_adapter(self, path: Path) -> None:
+        self._require_no_adapter()
+        pipe = self.pipe
+        transformer = pipe.transformer
+        saved, metadata = pipe.lora_state_dict(
+            str(path), return_lora_metadata=True
+        )
+        pipe.load_lora_into_transformer(
+            saved,
+            transformer=transformer,
+            adapter_name=ADAPTER_NAME,
+            metadata=metadata,
+            _pipeline=pipe,
+        )
+        if not getattr(transformer, "peft_config", None):
+            raise ValueError(
+                f"no transformer LoRA weights in {path}, expected keys "
+                "prefixed with 'transformer.' as written by save_adapter"
+            )
+        # loading copies into bf16 params and rounds the fp32 weights
+        for param in self.trainable_parameters():
+            param.data = param.data.float()
+        set_peft_model_state_dict(
+            transformer,
+            {k.removeprefix("transformer."): v for k, v in saved.items()},
+            adapter_name=ADAPTER_NAME,
+        )
+        transformer.enable_gradient_checkpointing()
+
+    def generate(
+        self,
+        prompts: list[str],
+        *,
+        seed: int,
+        resolution: int,
+        num_steps: int,
+        guidance_scale: float,
+    ) -> list[Image.Image]:
+        generator = torch.Generator(self.device).manual_seed(seed)
+        return self.pipe(
+            prompt=prompts,
+            num_inference_steps=num_steps,
+            intermediate_timesteps=(
+                self._pipeline_default("intermediate_timesteps")
+                if num_steps == 2
+                else None
+            ),
+            guidance_scale=guidance_scale,
+            height=resolution,
+            width=resolution,
+            use_resolution_binning=False,
+            generator=generator,
+        ).images

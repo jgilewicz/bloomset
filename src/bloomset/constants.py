@@ -1,0 +1,8 @@
+HF_ORG = "Efficient-Large-Model"
+VARIANTS: dict[str, str] = {
+    "sana-sprint-1.6b": f"{HF_ORG}/Sana_Sprint_1.6B_1024px_diffusers",
+    "sana-sprint-0.6b": f"{HF_ORG}/Sana_Sprint_0.6B_1024px_diffusers",
+}
+SUPPORTED_DEVICES = ("cuda", "mps", "cpu")
+LORA_TARGETS = ["to_q", "to_k", "to_v", "to_out.0"]
+ADAPTER_NAME = "default"

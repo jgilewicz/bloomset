@@ -39,3 +39,6 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ty.environment]
 python-version = "3.11"
+
+[tool.pytest.ini_options]
+markers = ["gpu: needs a CUDA GPU and downloads model weights"]

@@ -6,17 +6,20 @@
 ## Layout
 
 - `src/bloomset/`: package, `__init__.py` exposes `__version__` only
-  - `config.py`: stdlib dataclasses + JSON, unknown keys raise `ValueError`
-  - `data.py`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
-  - `models.py`: `IBaseModel` Protocol, no implementations
-  - `store.py`: `IArtifactStore` Protocol, `LocalStore` (paths only, stages create dirs)
-- `tests/`: mirrors the package
+  - `constants.py`: all module-level constants (HF org, `VARIANTS`, `LORA_TARGETS`, `SUPPORTED_DEVICES`, `ADAPTER_NAME`), nothing else defines them
+  - `config/`: `schema.py` stdlib dataclasses + JSON, unknown keys raise `ValueError`
+  - `data/`: `prepare.py` `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
+  - `models/`: `base.py` `IBaseModel` Protocol, `sana_sprint.py` `SanaSprintModel` (only module importing Diffusers/PEFT), `registry.py` `load_model`, `utils.py` device helpers
+  - `store/`: `base.py` `IArtifactStore` Protocol, `local.py` `LocalStore` (paths only, stages create dirs)
+  - each subpackage `__init__.py` re-exports its public names
+- `tests/`: mirrors the package 1:1 (`tests/models/`, ...), `test_sana_sprint_gpu.py` is `@pytest.mark.gpu` (skipped without CUDA)
 - `.github/workflows/`: `ci.yml` (PR + main), `release.yml` (tag `v*`, name registered on PyPI)
 
 ## Commands
 
 - `uv sync`: install deps and dev group
-- `just check`: ruff check, ruff format --check, ty check, pytest -q
+- `just check`: ruff check, ruff format --check, ty check, pytest -q (GPU tests skip)
+- `uv run pytest -q -m gpu`: GPU tests, downloads weights
 - `just build`: `uv build`
 - `prek run --all-files`: hooks
 - `zizmor .github/workflows/`: workflow lint
