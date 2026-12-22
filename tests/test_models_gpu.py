@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 import torch
+from diffusers import SanaSprintPipeline
 from safetensors.torch import load_file
 
+from bloomset.config import FinetuneConfig
 from bloomset.models import VARIANTS, SanaSprintModel
 
 pytestmark = [
@@ -24,7 +26,8 @@ def hf_id(request: pytest.FixtureRequest) -> str:
 @pytest.fixture(scope="module")
 def model(hf_id: str) -> Iterator[SanaSprintModel]:
     model = SanaSprintModel(hf_id)
-    model.add_lora(rank=16, alpha=16)
+    defaults = FinetuneConfig()
+    model.add_lora(defaults.rank, defaults.alpha)
     yield model
     del model
     torch.cuda.empty_cache()
@@ -92,7 +95,9 @@ def test_adapter_roundtrip_in_new_instance(
     assert saved.keys() == loaded.keys()
     assert all(torch.equal(saved[k], loaded[k]) for k in saved)
     # the saved file must also load in plain Diffusers
-    fresh.pipe.load_lora_weights(tmp_path / "a", adapter_name="plain")
+    plain = SanaSprintPipeline.from_pretrained(hf_id, dtype=torch.bfloat16)
+    plain.load_lora_weights(tmp_path / "a")
+    assert plain.transformer.peft_config
 
 
 def test_generate_one_image(model: SanaSprintModel) -> None:

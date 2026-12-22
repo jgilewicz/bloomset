@@ -72,7 +72,7 @@ class SanaSprintModel:
             )
         self.device = torch.device(device)
         self.pipe = SanaSprintPipeline.from_pretrained(
-            hf_id, torch_dtype=torch.bfloat16
+            hf_id, dtype=torch.bfloat16
         ).to(self.device)
         for module in (
             self.pipe.transformer,
