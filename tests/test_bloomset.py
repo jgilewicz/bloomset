@@ -64,10 +64,14 @@ def test_augment_in_fresh_instance_and_run(
     Bloomset("sana-sprint-0.6b", out, "cpu", steps=2, resolution=16).fit(
         src_dir
     )
-    ds = Bloomset(output_dir=out, device="cpu").augment(per_class=2)
+    ds = Bloomset("sana-sprint-0.6b", out, "cpu").augment(per_class=2)
     assert len(ds) == 8 and len(ds.synthetic_subset()) == 4
     assert calls == [("sana-sprint-0.6b", "cpu")] * 2
     assert models[1].loaded is not None
+    with pytest.raises(ValueError, match="overrides"):
+        Bloomset("sana-sprint-0.6b", out, "cpu", num_steps=4).augment(1)
+    with pytest.raises(ValueError, match="model"):
+        Bloomset("sana-sprint-1.6b", out, "cpu").augment(1)
     out2 = tmp_path / "out2"
     ds2 = Bloomset(output_dir=out2, device="cpu", steps=1, resolution=16).run(
         src_dir, per_class=1
@@ -90,9 +94,8 @@ def test_override_mapping_and_unknown_error(tmp_path: Path) -> None:
     assert bs.config.finetune.steps == 10 and bs.config.generate.num_steps == 4
     for sec in (bs.config.finetune, bs.config.generate):
         assert (sec.resolution, sec.batch_size, sec.seed) == (256, 3, 7)
-    with pytest.raises(ValueError, match="steps") as exc:
+    with pytest.raises(ValueError, match="bogus_option"):
         Bloomset(bogus_option=1)
-    assert "bogus_option" in str(exc.value)
 
 
 @pytest.mark.parametrize("with_config", [False, True])

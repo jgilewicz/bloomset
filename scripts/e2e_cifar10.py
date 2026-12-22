@@ -17,8 +17,7 @@ STEPS = 20
 TILE_SIZE = 256
 
 
-def _prepare_cifar10_subset(dest: Path) -> Path:
-    cache_dir = Path(tempfile.gettempdir()) / "bloomset_cifar10"
+def _prepare_cifar10_subset(dest: Path, cache_dir: Path) -> Path:
     cifar = CIFAR10(root=cache_dir, train=True, download=True)
     counts = {label: 0 for label in range(NUM_CLASSES)}
     for image, label in cifar:
@@ -60,12 +59,23 @@ def main() -> None:
     grid_path = output_dir.parent / f"{output_dir.name}_grid.png"
 
     with tempfile.TemporaryDirectory() as tmp:
-        subset_dir = _prepare_cifar10_subset(Path(tmp) / "cifar10")
-        dataset = Bloomset(
+        subset_dir = _prepare_cifar10_subset(
+            Path(tmp) / "cifar10", output_dir / "cifar10"
+        )
+        Bloomset(
             model=args.variant,
             output_dir=output_dir,
             steps=STEPS,
-        ).run(subset_dir, per_class=PER_CLASS_SYNTH)
+        ).fit(subset_dir)
+        dataset = Bloomset(
+            model=args.variant,
+            output_dir=output_dir,
+            device="cuda",
+        ).augment(PER_CLASS_SYNTH)
+        expected_synth = NUM_CLASSES * PER_CLASS_SYNTH
+        expected_real = NUM_CLASSES * IMAGES_PER_CLASS
+        assert len(dataset.synthetic_subset()) == expected_synth
+        assert len(dataset) == expected_real + expected_synth
 
     _save_sample_grid(dataset, grid_path)
 

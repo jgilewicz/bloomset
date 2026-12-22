@@ -29,7 +29,6 @@ img, label = ds[0]
 ## Layout
 
 - `bloomset.bloomset`: `Bloomset(model, output_dir, device, **overrides)` facade (`fit`, `augment`, `run`)
-
 - `bloomset.config`: `BloomsetConfig`, `DataConfig`, `FinetuneConfig`, `GenerateConfig` (dataclasses, JSON `save`/`load`)
 - `bloomset.data`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
 - `bloomset.dataset`: `AugmentedDataset(store, transform, synthetic_transform)` lazy real + synthetic PyTorch `Dataset`

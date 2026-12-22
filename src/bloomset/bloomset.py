@@ -17,14 +17,20 @@ from bloomset.generate import generate_samples
 from bloomset.models import IBaseModel, load_model
 from bloomset.store import LocalStore
 
-_FIELD_TARGETS: dict[str, list[str]] = {}
-for _section, _cls in (
-    ("data", DataConfig),
-    ("finetune", FinetuneConfig),
-    ("generate", GenerateConfig),
-):
-    for _field in fields(_cls):
-        _FIELD_TARGETS.setdefault(_field.name, []).append(_section)
+
+def _build_field_targets() -> dict[str, list[str]]:
+    targets: dict[str, list[str]] = {}
+    for section, cls in (
+        ("data", DataConfig),
+        ("finetune", FinetuneConfig),
+        ("generate", GenerateConfig),
+    ):
+        for field in fields(cls):
+            targets.setdefault(field.name, []).append(section)
+    return targets
+
+
+_FIELD_TARGETS = _build_field_targets()
 
 
 def _build_config(model: str, overrides: dict[str, Any]) -> BloomsetConfig:
@@ -49,8 +55,6 @@ def _build_config(model: str, overrides: dict[str, Any]) -> BloomsetConfig:
 
 
 class Bloomset:
-    """High-level facade to fine-tune SANA-Sprint and generate samples."""
-
     def __init__(
         self,
         model: str = "sana-sprint-1.6b",
@@ -62,12 +66,13 @@ class Bloomset:
         self.output_dir = Path(output_dir)
         self.device = device
         self.store = LocalStore(self.output_dir)
+        self._overrides = dict(overrides)
         self.config = _build_config(model, overrides)
         self._model: IBaseModel | None = None
 
     def fit(self, dataset: Path | Dataset[Any]) -> None:
-        prepare_training_set(dataset, self.store, self.config.data)
         model = load_model(self.model, self.device)
+        prepare_training_set(dataset, self.store, self.config.data)
         finetune(model, self.store, self.config.finetune)
         self.config.save(self.store.config_path)
         self._model = model
@@ -84,7 +89,18 @@ class Bloomset:
                     f"adapter directory {self.store.adapter_dir} not found; "
                     "call fit() first"
                 )
-            self.config = BloomsetConfig.load(self.store.config_path)
+            if self._overrides:
+                raise ValueError(
+                    f"overrides {sorted(self._overrides)} cannot be passed "
+                    "when augmenting from a saved run; omit them or call fit()"
+                )
+            loaded = BloomsetConfig.load(self.store.config_path)
+            if self.model != loaded.model:
+                raise ValueError(
+                    f"model {self.model!r} differs from saved config "
+                    f"{loaded.model!r}"
+                )
+            self.config = loaded
             model = load_model(self.config.model, self.device)
             model.load_adapter(self.store.adapter_dir)
             self._model = model
