@@ -10,3 +10,4 @@ TRAIN_METADATA_NAME = "metadata.jsonl"
 LOSS_LOG_NAME = "losses.jsonl"
 SAMPLES_METADATA_NAME = "metadata.jsonl"
 FINETUNE_CONFIG_NAME = "finetune_config.json"
+METADATA_REQUIRED_FIELDS = ("file_name", "label", "class_name")
