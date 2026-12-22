@@ -100,6 +100,11 @@ def test_override_mapping_and_unknown_error(tmp_path: Path) -> None:
         assert Bloomset(model, device="cpu").config.finetune.steps == steps
 
 
+def test_steps_override_beats_variant_default() -> None:
+    bs = Bloomset("sana-sprint-1.6b", device="cpu", steps=10)
+    assert bs.config.finetune.steps == 10
+
+
 def test_augment_applies_transforms(
     src_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
