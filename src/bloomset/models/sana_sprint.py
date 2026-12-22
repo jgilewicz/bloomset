@@ -56,7 +56,14 @@ class SanaSprintModel:
         )
         for param in self.trainable_parameters():
             param.data = param.data.float()
-        transformer.enable_gradient_checkpointing()
+        self._compile_blocks()
+
+    def _compile_blocks(self) -> None:
+        # per-block, as whole-model compile costs more than it saves at
+        # 300 steps. Diffusers' compile_repeated_blocks needs _repeated_blocks
+        if self.device.type == "cuda":
+            for block in self.pipe.transformer.transformer_blocks:
+                block.compile()
 
     def trainable_parameters(self) -> Iterator[torch.nn.Parameter]:
         return (
@@ -176,7 +183,6 @@ class SanaSprintModel:
             {k.removeprefix("transformer."): v for k, v in saved.items()},
             adapter_name=ADAPTER_NAME,
         )
-        transformer.enable_gradient_checkpointing()
 
     def generate(
         self,

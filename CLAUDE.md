@@ -13,7 +13,7 @@
   - `dataset/`: `augmented.py` `AugmentedDataset` (lazy real + synthetic `torch.utils.data.Dataset`)
   - `finetune/`: `trainer.py` `Trainer(model, store, config).train()` -> adapter dir (encodes all VAE latents and prompt embeds once into `cache.py` `TrainingCache` (GPU if <= `CACHE_GPU_MAX_BYTES`, else CPU), keeps the transformer on CPU while encoding and the VAE/text encoder on CPU during the loop, all restored after, loss log `losses.jsonl` with `loss`, `time_s`, last line `peak_vram_cache_gb` and `peak_vram_gb` (cuda only), `finetune_config.json`, no resume)
   - `generate/`: `generator.py` `SampleGenerator(model, store, config, model_name).generate(per_class)` -> `samples/` PNG + `metadata.jsonl` (caller loads adapter, no resume)
-  - `models/`: `base.py` `IBaseModel` Protocol, `sana_sprint.py` `SanaSprintModel` (only module importing Diffusers/PEFT), `registry.py` `load_model`, `utils.py` device helpers
+  - `models/`: `base.py` `IBaseModel` Protocol, `sana_sprint.py` `SanaSprintModel` (only module importing Diffusers/PEFT, no gradient checkpointing, `add_lora` compiles each transformer block on CUDA only, whole-model compile loses at 300 steps), `registry.py` `load_model`, `utils.py` device helpers
   - `store/`: `base.py` `IArtifactStore` Protocol, `local.py` `LocalStore` (paths only, stages create dirs, incl. `train_metadata_path`, `loss_log_path`, `samples_metadata_path`)
   - each subpackage `__init__.py` re-exports its public names
 - `examples/cifar10.py`: minimal CIFAR-10 usage example (not run by `just check`)
