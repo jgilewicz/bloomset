@@ -45,8 +45,10 @@ class Trainer:
             torch.cuda.reset_peak_memory_stats(device)
         cache = self._build_cache(rows)
         cache_peak = self._peak_gb(device) if on_cuda else None
-        self.model.offload_encoders()
         try:
+            self.model.offload_encoders()
+            if cache.nbytes <= CACHE_GPU_MAX_BYTES:
+                cache = cache.to(cache.device)
             if on_cuda:
                 torch.cuda.reset_peak_memory_stats(device)
             adapter_dir.mkdir(parents=True, exist_ok=True)
@@ -155,15 +157,12 @@ class Trainer:
             embeds.append(embed.cpu())
             masks.append(mask.cpu())
         position = {text: i for i, text in enumerate(texts)}
-        cache = TrainingCache(
+        return TrainingCache(
             torch.cat(latents),
             torch.cat(embeds),
             torch.cat(masks),
             torch.tensor([position[row["text"]] for row in rows]),
             device,
-        )
-        return (
-            cache.to(device) if cache.nbytes <= CACHE_GPU_MAX_BYTES else cache
         )
 
     def _load_image(self, path: Path) -> torch.Tensor:

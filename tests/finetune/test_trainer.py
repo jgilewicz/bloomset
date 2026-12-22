@@ -164,6 +164,26 @@ def test_each_image_and_prompt_is_encoded_once(store: LocalStore) -> None:
     assert len(encoded) == len(set(encoded)) == 2
 
 
+def test_each_sample_is_paired_with_its_own_prompt(store: LocalStore) -> None:
+    pairs: set[tuple[float, float]] = set()
+
+    class Spy(FakeModel):
+        def training_loss(
+            self,
+            latents: torch.Tensor,
+            embeds: torch.Tensor,
+            mask: torch.Tensor,
+        ) -> torch.Tensor:
+            green, length = latents[:, 1], embeds[:, 0]
+            pairs.update(zip(green.tolist(), length.tolist(), strict=True))
+            return super().training_loss(latents, embeds, mask)
+
+    config = FinetuneConfig(steps=8, batch_size=2, resolution=16)
+    Trainer(Spy(), store, config).train()
+    # rose is red (green 0), tulip is yellow (green 1), prompt length differs
+    assert pairs == {(0.0, 17.0), (1.0, 18.0)}
+
+
 def test_encoders_are_offloaded_for_the_loop_and_restored(
     store: LocalStore,
 ) -> None:

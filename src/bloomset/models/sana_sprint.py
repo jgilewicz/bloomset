@@ -98,6 +98,11 @@ class SanaSprintModel:
     def training_loss(
         self, latents: torch.Tensor, embeds: torch.Tensor, mask: torch.Tensor
     ) -> torch.Tensor:
+        if not latents.shape[0] == embeds.shape[0] == mask.shape[0]:
+            raise ValueError(
+                f"got {latents.shape[0]} latents, {embeds.shape[0]} embeds "
+                f"and {mask.shape[0]} masks, pass one of each per sample"
+            )
         pipe = self.pipe
         noise = torch.randn_like(latents)
         # sigma doubles as the transformer's scm timestep: the pipeline's

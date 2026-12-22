@@ -108,3 +108,25 @@ def test_generate_one_image(model: SanaSprintModel) -> None:
         ["a rose"], seed=0, resolution=512, num_steps=4, guidance_scale=4.5
     )
     assert image.size == (512, 512)
+
+
+def test_generate_after_encoder_offload_and_restore(
+    model: SanaSprintModel,
+) -> None:
+    model.offload_encoders()
+    assert model.pipe.text_encoder.device.type == "cpu"
+    assert model.pipe.vae.device.type == "cpu"
+    model.restore_encoders()
+    (image,) = model.generate(
+        ["a rose"], seed=0, resolution=512, num_steps=4, guidance_scale=4.5
+    )
+    assert image.size == (512, 512)
+
+
+def test_training_loss_rejects_mismatched_batch_sizes(
+    model: SanaSprintModel,
+) -> None:
+    latents = model.encode_images(torch.rand(2, 3, 512, 512))
+    embeds, mask = model.encode_prompts(["a rose"])
+    with pytest.raises(ValueError, match="one of each per sample"):
+        model.training_loss(latents, embeds, mask)
