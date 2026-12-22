@@ -8,7 +8,8 @@ from diffusers import SanaSprintPipeline
 from safetensors.torch import load_file
 
 from bloomset.config import FinetuneConfig
-from bloomset.models import VARIANTS, SanaSprintModel
+from bloomset.constants import VARIANTS
+from bloomset.models import SanaSprintModel
 
 pytestmark = [
     pytest.mark.gpu,

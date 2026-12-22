@@ -1,7 +1,7 @@
 import inspect
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 import torch
 import torch.nn.functional as F
@@ -13,64 +13,13 @@ from peft import (
 )
 from PIL import Image
 
-_HUB = "Efficient-Large-Model"
-VARIANTS: dict[str, str] = {
-    "sana-sprint-1.6b": f"{_HUB}/Sana_Sprint_1.6B_1024px_diffusers",
-    "sana-sprint-0.6b": f"{_HUB}/Sana_Sprint_0.6B_1024px_diffusers",
-}
-
-_DEVICE_AVAILABLE = {
-    "cuda": torch.cuda.is_available,
-    "mps": torch.backends.mps.is_available,
-    "cpu": lambda: True,
-}
-_LORA_TARGETS = ["to_q", "to_k", "to_v", "to_out.0"]
-_ADAPTER = "default"
-
-
-class IBaseModel(Protocol):
-    def add_lora(self, rank: int, alpha: int) -> None: ...
-
-    def trainable_parameters(self) -> Iterator[torch.nn.Parameter]: ...
-
-    def training_loss(
-        self, images: torch.Tensor, prompts: list[str]
-    ) -> torch.Tensor: ...
-
-    def save_adapter(self, path: Path) -> None: ...
-
-    def load_adapter(self, path: Path) -> None: ...
-
-    def generate(
-        self,
-        prompts: list[str],
-        *,
-        seed: int,
-        resolution: int,
-        num_steps: int,
-        guidance_scale: float,
-    ) -> list[Image.Image]: ...
-
-
-def _pipeline_default(name: str) -> Any:
-    params = inspect.signature(SanaSprintPipeline.__call__).parameters
-    return params[name].default
+from bloomset.constants import ADAPTER_NAME, LORA_TARGETS
+from bloomset.models.utils import resolve_device
 
 
 class SanaSprintModel:
     def __init__(self, hf_id: str, device: str = "cuda") -> None:
-        kind = device.split(":", 1)[0]
-        if kind not in _DEVICE_AVAILABLE:
-            raise ValueError(
-                f"unsupported device {device!r}, use one of "
-                f"{sorted(_DEVICE_AVAILABLE)}"
-            )
-        if not _DEVICE_AVAILABLE[kind]():
-            raise RuntimeError(
-                f"device {device!r} is not available on this machine, "
-                "pass device='cpu' (slow) or run on a machine with it"
-            )
-        self.device = torch.device(device)
+        self.device = resolve_device(device)
         self.pipe = SanaSprintPipeline.from_pretrained(
             hf_id, dtype=torch.bfloat16
         ).to(self.device)
@@ -80,6 +29,11 @@ class SanaSprintModel:
             self.pipe.text_encoder,
         ):
             module.requires_grad_(False)
+
+    @staticmethod
+    def _pipeline_default(name: str) -> Any:
+        params = inspect.signature(SanaSprintPipeline.__call__).parameters
+        return params[name].default
 
     def _require_no_adapter(self) -> None:
         if getattr(self.pipe.transformer, "peft_config", None):
@@ -96,9 +50,9 @@ class SanaSprintModel:
                 r=rank,
                 lora_alpha=alpha,
                 init_lora_weights="gaussian",
-                target_modules=_LORA_TARGETS,
+                target_modules=LORA_TARGETS,
             ),
-            adapter_name=_ADAPTER,
+            adapter_name=ADAPTER_NAME,
         )
         for param in self.trainable_parameters():
             param.data = param.data.float()
@@ -125,7 +79,7 @@ class SanaSprintModel:
             embeds, mask = pipe.encode_prompt(
                 prompts,
                 device=self.device,
-                complex_human_instruction=_pipeline_default(
+                complex_human_instruction=self._pipeline_default(
                     "complex_human_instruction"
                 ),
             )
@@ -136,7 +90,7 @@ class SanaSprintModel:
         s = sigma.view(-1, 1, 1, 1)
         noisy = (1 - s) * x0 + s * noise
         guidance = torch.full_like(
-            sigma, _pipeline_default("guidance_scale")
+            sigma, self._pipeline_default("guidance_scale")
         ) * float(pipe.transformer.config.guidance_embeds_scale)
         pred = pipe.transformer(
             noisy.to(pipe.transformer.dtype),
@@ -161,10 +115,10 @@ class SanaSprintModel:
         SanaSprintPipeline.save_lora_weights(
             path,
             transformer_lora_layers=get_peft_model_state_dict(
-                transformer, adapter_name=_ADAPTER
+                transformer, adapter_name=ADAPTER_NAME
             ),
             transformer_lora_adapter_metadata=transformer.peft_config[
-                _ADAPTER
+                ADAPTER_NAME
             ].to_dict(),
         )
 
@@ -178,7 +132,7 @@ class SanaSprintModel:
         pipe.load_lora_into_transformer(
             saved,
             transformer=transformer,
-            adapter_name=_ADAPTER,
+            adapter_name=ADAPTER_NAME,
             metadata=metadata,
             _pipeline=pipe,
         )
@@ -193,7 +147,7 @@ class SanaSprintModel:
         set_peft_model_state_dict(
             transformer,
             {k.removeprefix("transformer."): v for k, v in saved.items()},
-            adapter_name=_ADAPTER,
+            adapter_name=ADAPTER_NAME,
         )
         transformer.enable_gradient_checkpointing()
 
@@ -211,7 +165,7 @@ class SanaSprintModel:
             prompt=prompts,
             num_inference_steps=num_steps,
             intermediate_timesteps=(
-                _pipeline_default("intermediate_timesteps")
+                self._pipeline_default("intermediate_timesteps")
                 if num_steps == 2
                 else None
             ),
@@ -221,11 +175,3 @@ class SanaSprintModel:
             use_resolution_binning=False,
             generator=generator,
         ).images
-
-
-def load_model(name: str, device: str = "cuda") -> IBaseModel:
-    if name not in VARIANTS:
-        raise ValueError(
-            f"unknown model {name!r}, known models: {sorted(VARIANTS)}"
-        )
-    return SanaSprintModel(VARIANTS[name], device)
