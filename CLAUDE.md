@@ -11,6 +11,7 @@
   - `data/`: `prepare.py` `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
   - `dataset/`: `augmented.py` `AugmentedDataset` (lazy real + synthetic `torch.utils.data.Dataset`)
   - `finetune/`: `trainer.py` `Trainer(model, store, config).train()` -> adapter dir (loss log `losses.jsonl`, `finetune_config.json`, no resume)
+  - `generate/`: `generator.py` `SampleGenerator(model, store, config, model_name).generate(per_class)` -> `samples/` PNG + `metadata.jsonl` (caller loads adapter, no resume)
   - `models/`: `base.py` `IBaseModel` Protocol, `sana_sprint.py` `SanaSprintModel` (only module importing Diffusers/PEFT), `registry.py` `load_model`, `utils.py` device helpers
   - `store/`: `base.py` `IArtifactStore` Protocol, `local.py` `LocalStore` (paths only, stages create dirs, incl. `train_metadata_path`, `loss_log_path`, `samples_metadata_path`)
   - each subpackage `__init__.py` re-exports its public names

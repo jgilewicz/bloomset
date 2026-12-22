@@ -2,7 +2,7 @@
 
 - Generative dataset augmentation with SANA diffusion transformers and LoRA
 - PyTorch integration, Apache-2.0
-- Status: config, `bloomset.data`, `bloomset.dataset`, SANA-Sprint model wrapper, `bloomset.finetune` (no generate pipeline yet)
+- Status: config, `bloomset.data`, `bloomset.dataset`, SANA-Sprint model wrapper, `bloomset.finetune`, `bloomset.generate`
 
 ## Layout
 
@@ -10,6 +10,7 @@
 - `bloomset.data`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
 - `bloomset.dataset`: `AugmentedDataset(store, transform, synthetic_transform)` lazy real + synthetic PyTorch `Dataset`
 - `bloomset.finetune`: `Trainer(model, store, config).train()` LoRA loop, writes `adapter/` (weights, `losses.jsonl`, `finetune_config.json`), errors if `adapter/` is not empty
+- `bloomset.generate`: `SampleGenerator(model, store, config, model_name).generate(per_class)` writes `per_class` PNGs per class to `samples/` plus `metadata.jsonl` (seed per batch = `config.seed` + batch index), errors if `samples/` is not empty, caller loads the adapter
 - `bloomset.models`: `IBaseModel` Protocol, `SanaSprintModel` (Diffusers + PEFT LoRA), `load_model(name, device)`
 - `bloomset.constants`: model registry `VARIANTS` and other constants
 - `bloomset.store`: `IArtifactStore` Protocol, `LocalStore` (paths only, no IO): `train/`, `train/metadata.jsonl`, `adapter/`, `adapter/losses.jsonl`, `samples/`, `samples/metadata.jsonl`
