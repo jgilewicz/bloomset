@@ -1,6 +1,10 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/jgilewicz/bloomset/main/assets/logo.svg" alt="bloomset logo" width="112" height="112">
-  <h1>bloomset</h1>
+  <p>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jgilewicz/bloomset/main/assets/logo-dark.svg">
+      <img src="https://raw.githubusercontent.com/jgilewicz/bloomset/main/assets/logo.svg" alt="bloomset" width="360">
+    </picture>
+  </p>
   <p>Generative dataset augmentation with SANA-Sprint LoRA fine-tuning for PyTorch</p>
   <p>
     <a href="https://pypi.org/project/bloomset/"><img src="https://img.shields.io/pypi/v/bloomset" alt="PyPI version"></a>
