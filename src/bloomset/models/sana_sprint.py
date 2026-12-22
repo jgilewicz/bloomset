@@ -56,14 +56,6 @@ class SanaSprintModel:
         )
         for param in self.trainable_parameters():
             param.data = param.data.float()
-        self._compile_blocks()
-
-    def _compile_blocks(self) -> None:
-        # per-block, as whole-model compile costs more than it saves at
-        # 300 steps. Diffusers' compile_repeated_blocks needs _repeated_blocks
-        if self.device.type == "cuda":
-            for block in self.pipe.transformer.transformer_blocks:
-                block.compile()
 
     def trainable_parameters(self) -> Iterator[torch.nn.Parameter]:
         return (
@@ -95,9 +87,18 @@ class SanaSprintModel:
 
     def prepare_training(self) -> None:
         self._place(transformer=self.device, encoders=torch.device("cpu"))
+        if self.device.type == "cuda":
+            # per-block, as whole-model compile costs more than it saves at
+            # 300 steps. compile_repeated_blocks needs _repeated_blocks
+            for block in self.pipe.transformer.transformer_blocks:
+                block.compile()
 
     def restore(self) -> None:
         self._place(transformer=self.device, encoders=self.device)
+        # generation at num_steps=2 never repays a recompile, and nn.Module
+        # has no public way to undo compile()
+        for block in self.pipe.transformer.transformer_blocks:
+            block._compiled_call_impl = None
 
     def _place(
         self, *, transformer: torch.device, encoders: torch.device

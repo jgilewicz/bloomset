@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -23,7 +24,10 @@ def test_full_pipeline_e2e(tmp_path: Path, variant: str) -> None:
             Image.new("RGB", (64, 64), color).save(src / cls / f"{i}.png")
     out = tmp_path / variant
     try:
-        Bloomset(variant, out, "cuda", steps=2, resolution=512).fit(src)
+        fitted = Bloomset(variant, out, "cuda", steps=2, resolution=512)
+        fitted.fit(src)
+        assert len(fitted.augment(1)) == 6
+        shutil.rmtree(LocalStore(out).samples_dir)
         ds = Bloomset(model=variant, output_dir=out, device="cuda").augment(2)
         store = LocalStore(out)
         assert store.config_path.is_file()
