@@ -22,6 +22,10 @@ def generate_samples(
         )
     classes = _read_classes(store.train_metadata_path)
     samples_dir = store.samples_dir
+    if samples_dir.is_file():
+        raise ValueError(
+            f"samples path {samples_dir} is a file, expected a directory"
+        )
     if samples_dir.exists() and any(samples_dir.iterdir()):
         raise ValueError(
             f"samples directory {samples_dir} is not empty; resuming is "
@@ -42,6 +46,11 @@ def generate_samples(
                     num_steps=config.num_steps,
                     guidance_scale=config.guidance_scale,
                 )
+                if len(images) != count:
+                    raise ValueError(
+                        f"model returned {len(images)} images for "
+                        f"{count} prompts (class {class_name})"
+                    )
                 for offset, image in enumerate(images):
                     file_name = f"{class_name}_{start + offset:04d}.png"
                     image.save(samples_dir / file_name, format="PNG")
@@ -60,6 +69,7 @@ def generate_samples(
                         "synthetic": True,
                     }
                     meta_file.write(json.dumps(row, ensure_ascii=False) + "\n")
+                meta_file.flush()
                 batch_index += 1
     return samples_dir
 

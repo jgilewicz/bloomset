@@ -87,6 +87,29 @@ def test_non_empty_samples_dir_is_rejected(store: LocalStore) -> None:
         generate_samples(FakeModel(), store, GenerateConfig(), 1, "m")
 
 
+def test_samples_path_that_is_a_file_is_rejected(store: LocalStore) -> None:
+    store.samples_dir.write_bytes(b"x")
+    with pytest.raises(ValueError, match="is a file"):
+        generate_samples(FakeModel(), store, GenerateConfig(), 1, "m")
+
+
+def test_wrong_image_count_from_model_is_rejected(store: LocalStore) -> None:
+    class ShortModel(FakeModel):
+        def generate(
+            self, prompts: list[str], **kwargs: Any
+        ) -> list[Image.Image]:
+            return super().generate(prompts[:-1], **kwargs)
+
+    with pytest.raises(ValueError, match="returned 1 images for 2 prompts"):
+        generate_samples(
+            ShortModel(),
+            store,
+            GenerateConfig(batch_size=2, resolution=8),
+            2,
+            "m",
+        )
+
+
 @pytest.mark.parametrize(
     ("per_class", "batch_size", "match"),
     [(0, 8, "per_class"), (1, 0, "batch_size")],
