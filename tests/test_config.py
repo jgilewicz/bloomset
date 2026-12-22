@@ -23,8 +23,9 @@ def test_kwargs_override() -> None:
 
 def test_save_then_load_roundtrip(tmp_path: Path) -> None:
     cfg = BloomsetConfig(
-        data=DataConfig(captions={"rose": "a red rose"}),
-        finetune=FinetuneConfig(learning_rate=5e-5),
+        model="sana-sprint-0.6b",
+        data=DataConfig("a {class_name}", {"róża": "czerwona róża"}),
+        finetune=FinetuneConfig(1, 3, 4, 5e-5, 256, 2, 7),
     )
     cfg.save(tmp_path / "config.json")
     assert BloomsetConfig.load(tmp_path / "config.json") == cfg
@@ -36,9 +37,12 @@ def test_save_then_load_roundtrip(tmp_path: Path) -> None:
         ({"modle": "x"}, "modle"),
         ({"data": {"caption": "x"}}, "caption"),
         ({"finetune": {"lr": 1}}, "lr"),
+        ({"data": None}, "DataConfig"),
+        ({"finetune": ["steps"]}, "FinetuneConfig"),
+        (["model"], "BloomsetConfig"),
     ],
 )
-def test_load_rejects_unknown_key(
+def test_load_rejects_invalid_content(
     tmp_path: Path, raw: dict[str, object], key: str
 ) -> None:
     path = tmp_path / "config.json"

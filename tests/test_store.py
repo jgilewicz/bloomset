@@ -1,10 +1,12 @@
 from pathlib import Path
 
-from bloomset.store import LocalStore
+from bloomset.store import IArtifactStore, LocalStore
 
 
 def test_local_store_paths_under_root(tmp_path: Path) -> None:
-    store = LocalStore(tmp_path)
+    store: IArtifactStore = LocalStore(tmp_path)
     assert store.config_path == tmp_path / "config.json"
-    for path in (store.train_dir, store.adapter_dir, store.samples_dir):
-        assert path.parent == tmp_path
+    assert store.train_dir == tmp_path / "train"
+    assert store.adapter_dir == tmp_path / "adapter"
+    assert store.samples_dir == tmp_path / "samples"
+    assert list(tmp_path.iterdir()) == []

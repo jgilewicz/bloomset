@@ -28,11 +28,12 @@ class BloomsetConfig:
     finetune: FinetuneConfig = field(default_factory=FinetuneConfig)
 
     def save(self, path: Path) -> None:
-        path.write_text(json.dumps(asdict(self), indent=2) + "\n")
+        text = json.dumps(asdict(self), indent=2, ensure_ascii=False)
+        path.write_text(text + "\n", encoding="utf-8")
 
     @classmethod
     def load(cls, path: Path) -> "BloomsetConfig":
-        raw = json.loads(path.read_text())
+        raw = json.loads(path.read_text(encoding="utf-8"))
         _reject_unknown(cls, raw, path)
         data, finetune = raw.get("data", {}), raw.get("finetune", {})
         _reject_unknown(DataConfig, data, path)
@@ -44,7 +45,12 @@ class BloomsetConfig:
         )
 
 
-def _reject_unknown(cls: Any, raw: dict[str, Any], path: Path) -> None:
+def _reject_unknown(cls: Any, raw: Any, path: Path) -> None:
+    if not isinstance(raw, dict):
+        raise ValueError(
+            f"expected a JSON object for {cls.__name__} in {path}, "
+            f"got {type(raw).__name__}"
+        )
     known = {f.name for f in fields(cls)}
     for key in raw:
         if key not in known:
