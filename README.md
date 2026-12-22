@@ -7,6 +7,7 @@
 ## Layout
 
 - `bloomset.config`: `BloomsetConfig`, `DataConfig`, `FinetuneConfig` (dataclasses, JSON `save`/`load`)
+- `bloomset.data`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
 - `bloomset.models`: `IBaseModel` Protocol
 - `bloomset.store`: `IArtifactStore` Protocol, `LocalStore` (paths only, no IO)
 

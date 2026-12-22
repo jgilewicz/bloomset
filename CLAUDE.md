@@ -7,6 +7,7 @@
 
 - `src/bloomset/`: package, `__init__.py` exposes `__version__` only
   - `config.py`: stdlib dataclasses + JSON, unknown keys raise `ValueError`
+  - `data.py`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
   - `models.py`: `IBaseModel` Protocol, no implementations
   - `store.py`: `IArtifactStore` Protocol, `LocalStore` (paths only, stages create dirs)
 - `tests/`: mirrors the package
