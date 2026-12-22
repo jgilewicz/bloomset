@@ -8,15 +8,16 @@
 - `src/bloomset/`: package, `__init__.py` exposes `__version__` only
   - `config.py`: stdlib dataclasses + JSON, unknown keys raise `ValueError`
   - `data.py`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
-  - `models.py`: `IBaseModel` Protocol, no implementations
+  - `models.py`: `IBaseModel` Protocol, `SanaSprintModel` (only module importing Diffusers/PEFT), `VARIANTS` registry, `load_model`
   - `store.py`: `IArtifactStore` Protocol, `LocalStore` (paths only, stages create dirs)
-- `tests/`: mirrors the package
+- `tests/`: mirrors the package, `test_models_gpu.py` is `@pytest.mark.gpu` (skipped without CUDA)
 - `.github/workflows/`: `ci.yml` (PR + main), `release.yml` (tag `v*`, name registered on PyPI)
 
 ## Commands
 
 - `uv sync`: install deps and dev group
-- `just check`: ruff check, ruff format --check, ty check, pytest -q
+- `just check`: ruff check, ruff format --check, ty check, pytest -q (GPU tests skip)
+- `uv run pytest -q -m gpu`: GPU tests, downloads weights
 - `just build`: `uv build`
 - `prek run --all-files`: hooks
 - `zizmor .github/workflows/`: workflow lint

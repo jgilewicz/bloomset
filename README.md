@@ -2,14 +2,21 @@
 
 - Generative dataset augmentation with SANA diffusion transformers and LoRA
 - PyTorch integration, Apache-2.0
-- Status: config, interfaces, and `bloomset.data` only (no training/generation API yet)
+- Status: config, `bloomset.data`, and SANA-Sprint model wrapper (no finetune/generate pipeline yet)
 
 ## Layout
 
 - `bloomset.config`: `BloomsetConfig`, `DataConfig`, `FinetuneConfig` (dataclasses, JSON `save`/`load`)
 - `bloomset.data`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
-- `bloomset.models`: `IBaseModel` Protocol
+- `bloomset.models`: `IBaseModel` Protocol, `SanaSprintModel` (Diffusers + PEFT LoRA), `VARIANTS` registry, `load_model(name, device)`
 - `bloomset.store`: `IArtifactStore` Protocol, `LocalStore` (paths only, no IO)
+
+## Models
+
+- `sana-sprint-1.6b`, `sana-sprint-0.6b`: bf16, LoRA on attention `to_q/to_k/to_v/to_out.0`
+- Devices: `cuda` (default), `mps`, `cpu`
+- Adapters save as `pytorch_lora_weights.safetensors`, loadable with Diffusers `load_lora_weights`
+- Loss is flow matching, fine-tuning may weaken 1-2 step quality: use 3-4 steps if results look weak
 
 ## Install
 
@@ -22,7 +29,8 @@ pip install bloomset
 ```bash
 uv sync
 prek install
-just check   # ruff, ty, pytest
+just check   # ruff, ty, pytest (CPU only)
+uv run pytest -q -m gpu   # needs CUDA, downloads weights
 just build   # sdist + wheel
 ```
 
