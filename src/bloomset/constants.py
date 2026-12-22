@@ -6,3 +6,7 @@ VARIANTS: dict[str, str] = {
 SUPPORTED_DEVICES = ("cuda", "mps", "cpu")
 LORA_TARGETS = ["to_q", "to_k", "to_v", "to_out.0"]
 ADAPTER_NAME = "default"
+TRAIN_METADATA_NAME = "metadata.jsonl"
+LOSS_LOG_NAME = "losses.jsonl"
+SAMPLES_METADATA_NAME = "metadata.jsonl"
+FINETUNE_CONFIG_NAME = "finetune_config.json"

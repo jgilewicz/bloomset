@@ -39,6 +39,8 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ty.environment]
 python-version = "3.11"
+extra-paths = ["tests"]
 
 [tool.pytest.ini_options]
+pythonpath = ["tests"]
 markers = ["gpu: needs a CUDA GPU and downloads model weights"]

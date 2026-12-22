@@ -22,10 +22,20 @@ class DataConfig:
 
 
 @dataclass
+class GenerateConfig:
+    num_steps: int = 2
+    guidance_scale: float = 4.5
+    resolution: int = 512
+    batch_size: int = 8
+    seed: int = 42
+
+
+@dataclass
 class BloomsetConfig:
     model: str = "sana-sprint-1.6b"
     data: DataConfig = field(default_factory=DataConfig)
     finetune: FinetuneConfig = field(default_factory=FinetuneConfig)
+    generate: GenerateConfig = field(default_factory=GenerateConfig)
 
     def save(self, path: Path) -> None:
         text = json.dumps(asdict(self), indent=2, ensure_ascii=False)
@@ -35,13 +45,18 @@ class BloomsetConfig:
     def load(cls, path: Path) -> "BloomsetConfig":
         raw = json.loads(path.read_text(encoding="utf-8"))
         _reject_unknown(cls, raw, path)
-        data, finetune = raw.get("data", {}), raw.get("finetune", {})
-        _reject_unknown(DataConfig, data, path)
-        _reject_unknown(FinetuneConfig, finetune, path)
+        sections: dict[str, Any] = {
+            "data": DataConfig,
+            "finetune": FinetuneConfig,
+            "generate": GenerateConfig,
+        }
+        built = {}
+        for name, section_cls in sections.items():
+            section = raw.get(name, {})
+            _reject_unknown(section_cls, section, path)
+            built[name] = section_cls(**section)
         return cls(
-            **{k: v for k, v in raw.items() if k not in ("data", "finetune")},
-            data=DataConfig(**data),
-            finetune=FinetuneConfig(**finetune),
+            **{k: v for k, v in raw.items() if k not in sections}, **built
         )
 
 
