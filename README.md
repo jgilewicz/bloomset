@@ -26,6 +26,8 @@ img, label = ds[0]
 | `num_steps`, `guidance_scale` | `GenerateConfig` | `2`, `4.5` | sampling |
 | `resolution`, `batch_size`, `seed` | `FinetuneConfig` + `GenerateConfig` | `512`, `1`/`8`, `42` | shared override applies to both |
 
+See [examples/cifar10.py](examples/cifar10.py) for a minimal end-to-end CIFAR-10 example.
+
 ## Layout
 
 - `bloomset.bloomset`: `Bloomset(model, output_dir, device, **overrides)` facade (`fit`, `augment`, `run`)

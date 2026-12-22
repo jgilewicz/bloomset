@@ -1,0 +1,38 @@
+from pathlib import Path
+
+from torch.utils.data import DataLoader
+from torchvision import transforms
+from torchvision.datasets import CIFAR10
+
+from bloomset import Bloomset
+
+
+def main() -> None:
+    data_dir = Path("cifar10_subset")
+    cifar = CIFAR10(root="cifar10_cache", train=True, download=True)
+    counts = dict.fromkeys(range(3), 0)
+    for image, label in cifar:
+        if label in counts and counts[label] < 20:
+            cls_dir = data_dir / cifar.classes[label]
+            cls_dir.mkdir(parents=True, exist_ok=True)
+            image.save(cls_dir / f"{counts[label]:04d}.png")
+            counts[label] += 1
+        if all(count >= 20 for count in counts.values()):
+            break
+
+    bloomset = Bloomset(model="sana-sprint-1.6b", output_dir=Path("out"))
+    bloomset.fit(data_dir)
+
+    dataset = bloomset.augment(per_class=8)
+    dataset.transform = transforms.Compose(
+        [transforms.Resize((64, 64)), transforms.ToTensor()]
+    )
+    loader = DataLoader(dataset, batch_size=8, shuffle=True)
+    images, labels = next(iter(loader))
+    n_synth = len(dataset.synthetic_subset())
+    print(f"{len(dataset)} images ({n_synth} synthetic)")
+    print(images.shape, labels.tolist())
+
+
+if __name__ == "__main__":
+    main()
