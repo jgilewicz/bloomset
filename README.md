@@ -37,7 +37,7 @@ See [examples/cifar10.py](examples/cifar10.py) for a minimal end-to-end CIFAR-10
 - `bloomset.config`: `BloomsetConfig`, `DataConfig`, `FinetuneConfig`, `GenerateConfig` (dataclasses, JSON `save`/`load`)
 - `bloomset.data`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
 - `bloomset.dataset`: `AugmentedDataset(store, transform, synthetic_transform)` lazy real + synthetic PyTorch `Dataset`
-- `bloomset.finetune`: `Trainer(model, store, config).train()` LoRA loop on cached VAE latents and prompt embeds (encoders sit on CPU during the loop), writes `adapter/` (weights, `losses.jsonl` with `loss`, `time_s` per step and (cuda) `peak_vram_cache_gb`, `peak_vram_gb` on the last line, `finetune_config.json`), errors if `adapter/` is not empty
+- `bloomset.finetune`: `Trainer(model, store, config).train()` LoRA loop on cached VAE latents and prompt embeds (transformer sits on CPU while encoding, VAE and text encoder during the loop), writes `adapter/` (weights, `losses.jsonl` with `loss`, `time_s` per step and (cuda) `peak_vram_cache_gb`, `peak_vram_gb` on the last line, `finetune_config.json`), errors if `adapter/` is not empty
 - `bloomset.generate`: `SampleGenerator(model, store, config, model_name).generate(per_class)` writes `per_class` PNGs per class to `samples/` plus `metadata.jsonl` (seed per batch = `config.seed` + batch index), errors if `samples/` is not empty, caller loads the adapter
 - `bloomset.models`: `IBaseModel` Protocol, `SanaSprintModel` (Diffusers + PEFT LoRA), `load_model(name, device)`
 - `bloomset.constants`: model registry `VARIANTS` and other constants

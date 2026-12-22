@@ -41,12 +41,13 @@ class Trainer:
         device = params[0].device
         on_cuda = device.type == "cuda"
 
-        if on_cuda:
-            torch.cuda.reset_peak_memory_stats(device)
-        cache = self._build_cache(rows)
-        cache_peak = self._peak_gb(device) if on_cuda else None
         try:
-            self.model.offload_encoders()
+            self.model.prepare_encoding()
+            if on_cuda:
+                torch.cuda.reset_peak_memory_stats(device)
+            cache = self._build_cache(rows)
+            cache_peak = self._peak_gb(device) if on_cuda else None
+            self.model.prepare_training()
             if cache.nbytes <= CACHE_GPU_MAX_BYTES:
                 cache = cache.to(cache.device)
             if on_cuda:
@@ -54,7 +55,7 @@ class Trainer:
             adapter_dir.mkdir(parents=True, exist_ok=True)
             self._run_loop(cache, optimizer, device, cache_peak)
         finally:
-            self.model.restore_encoders()
+            self.model.restore()
 
         self.model.save_adapter(adapter_dir)
         (adapter_dir / FINETUNE_CONFIG_NAME).write_text(

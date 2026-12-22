@@ -11,7 +11,7 @@
   - `config/`: `schema.py` stdlib dataclasses (`FinetuneConfig`, `DataConfig`, `GenerateConfig`) + JSON, unknown keys raise `ValueError`
   - `data/`: `prepare.py` `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
   - `dataset/`: `augmented.py` `AugmentedDataset` (lazy real + synthetic `torch.utils.data.Dataset`)
-  - `finetune/`: `trainer.py` `Trainer(model, store, config).train()` -> adapter dir (encodes all VAE latents and prompt embeds once into `cache.py` `TrainingCache` (GPU if <= `CACHE_GPU_MAX_BYTES`, else CPU), offloads VAE/text encoder during the loop and restores them after, loss log `losses.jsonl` with `loss`, `time_s`, last line `peak_vram_cache_gb` and `peak_vram_gb` (cuda only), `finetune_config.json`, no resume)
+  - `finetune/`: `trainer.py` `Trainer(model, store, config).train()` -> adapter dir (encodes all VAE latents and prompt embeds once into `cache.py` `TrainingCache` (GPU if <= `CACHE_GPU_MAX_BYTES`, else CPU), keeps the transformer on CPU while encoding and the VAE/text encoder on CPU during the loop, all restored after, loss log `losses.jsonl` with `loss`, `time_s`, last line `peak_vram_cache_gb` and `peak_vram_gb` (cuda only), `finetune_config.json`, no resume)
   - `generate/`: `generator.py` `SampleGenerator(model, store, config, model_name).generate(per_class)` -> `samples/` PNG + `metadata.jsonl` (caller loads adapter, no resume)
   - `models/`: `base.py` `IBaseModel` Protocol, `sana_sprint.py` `SanaSprintModel` (only module importing Diffusers/PEFT), `registry.py` `load_model`, `utils.py` device helpers
   - `store/`: `base.py` `IArtifactStore` Protocol, `local.py` `LocalStore` (paths only, stages create dirs, incl. `train_metadata_path`, `loss_log_path`, `samples_metadata_path`)

@@ -184,7 +184,7 @@ def test_each_sample_is_paired_with_its_own_prompt(store: LocalStore) -> None:
     assert pairs == {(0.0, 17.0), (1.0, 18.0)}
 
 
-def test_encoders_are_offloaded_for_the_loop_and_restored(
+def test_weights_are_staged_for_encoding_then_training_and_restored(
     store: LocalStore,
 ) -> None:
     class Spy(FakeModel):
@@ -194,15 +194,15 @@ def test_encoders_are_offloaded_for_the_loop_and_restored(
             embeds: torch.Tensor,
             mask: torch.Tensor,
         ) -> torch.Tensor:
-            self.encoder_moves.append("step")
+            self.moves.append("step")
             return super().training_loss(latents, embeds, mask)
 
     model = Spy()
     Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
-    assert model.encoder_moves == ["offload", "step", "step", "restore"]
+    assert model.moves == ["encoding", "training", "step", "step", "restore"]
 
 
-def test_encoders_are_restored_when_training_fails(store: LocalStore) -> None:
+def test_weights_are_restored_when_training_fails(store: LocalStore) -> None:
     class Failing(FakeModel):
         def training_loss(
             self,
@@ -215,4 +215,15 @@ def test_encoders_are_restored_when_training_fails(store: LocalStore) -> None:
     model = Failing()
     with pytest.raises(RuntimeError, match="boom"):
         Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
-    assert model.encoder_moves == ["offload", "restore"]
+    assert model.moves == ["encoding", "training", "restore"]
+
+
+def test_weights_are_restored_when_caching_fails(store: LocalStore) -> None:
+    class Failing(FakeModel):
+        def encode_images(self, images: torch.Tensor) -> torch.Tensor:
+            raise RuntimeError("boom")
+
+    model = Failing()
+    with pytest.raises(RuntimeError, match="boom"):
+        Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
+    assert model.moves == ["encoding", "restore"]

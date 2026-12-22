@@ -110,13 +110,17 @@ def test_generate_one_image(model: SanaSprintModel) -> None:
     assert image.size == (512, 512)
 
 
-def test_generate_after_encoder_offload_and_restore(
-    model: SanaSprintModel,
-) -> None:
-    model.offload_encoders()
-    assert model.pipe.text_encoder.device.type == "cpu"
-    assert model.pipe.vae.device.type == "cpu"
-    model.restore_encoders()
+def test_generate_after_staging_and_restore(model: SanaSprintModel) -> None:
+    pipe = model.pipe
+    model.prepare_encoding()
+    assert pipe.transformer.device.type == "cpu"
+    assert pipe.vae.device.type == "cuda"
+    assert pipe.text_encoder.device.type == "cuda"
+    model.prepare_training()
+    assert pipe.transformer.device.type == "cuda"
+    assert pipe.vae.device.type == "cpu"
+    assert pipe.text_encoder.device.type == "cpu"
+    model.restore()
     (image,) = model.generate(
         ["a rose"], seed=0, resolution=512, num_steps=4, guidance_scale=4.5
     )

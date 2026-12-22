@@ -12,7 +12,7 @@ class FakeModel:
     def __init__(self) -> None:
         self.linear: torch.nn.Linear | None = None
         self.loaded: list[list[float]] | None = None
-        self.encoder_moves: list[str] = []
+        self.moves: list[str] = []
 
     def add_lora(self, rank: int, alpha: int) -> None:
         self.linear = torch.nn.Linear(3, 1)
@@ -30,11 +30,14 @@ class FakeModel:
         embeds = torch.tensor([[float(len(p))] for p in prompts])
         return embeds, torch.ones_like(embeds, dtype=torch.long)
 
-    def offload_encoders(self) -> None:
-        self.encoder_moves.append("offload")
+    def prepare_encoding(self) -> None:
+        self.moves.append("encoding")
 
-    def restore_encoders(self) -> None:
-        self.encoder_moves.append("restore")
+    def prepare_training(self) -> None:
+        self.moves.append("training")
+
+    def restore(self) -> None:
+        self.moves.append("restore")
 
     def training_loss(
         self, latents: torch.Tensor, embeds: torch.Tensor, mask: torch.Tensor

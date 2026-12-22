@@ -83,15 +83,21 @@ class SanaSprintModel:
             )
         return embeds, mask
 
-    def offload_encoders(self) -> None:
-        self._move_encoders(torch.device("cpu"))
+    def prepare_encoding(self) -> None:
+        self._place(transformer=torch.device("cpu"), encoders=self.device)
 
-    def restore_encoders(self) -> None:
-        self._move_encoders(self.device)
+    def prepare_training(self) -> None:
+        self._place(transformer=self.device, encoders=torch.device("cpu"))
 
-    def _move_encoders(self, device: torch.device) -> None:
-        self.pipe.vae.to(device)
-        self.pipe.text_encoder.to(device)
+    def restore(self) -> None:
+        self._place(transformer=self.device, encoders=self.device)
+
+    def _place(
+        self, *, transformer: torch.device, encoders: torch.device
+    ) -> None:
+        self.pipe.transformer.to(transformer)
+        self.pipe.vae.to(encoders)
+        self.pipe.text_encoder.to(encoders)
         if self.device.type == "cuda":
             torch.cuda.empty_cache()
 
