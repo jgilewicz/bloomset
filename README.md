@@ -122,6 +122,7 @@ Measured on an H100 at 512 px with 300 LoRA steps on a CIFAR-10 subset:
 - Peak VRAM: 6.3 GB for both `sana-sprint-0.6b` and `sana-sprint-1.6b`
 - Step time: 0.23 s (`sana-sprint-0.6b`) and 0.16 s (`sana-sprint-1.6b`)
 - `fit` runtime: about 1.5 min
+- On CUDA, transformer blocks are compiled with `torch.compile` for training only, generation runs eager
 - Model weights are downloaded from Hugging Face on first use
 
 ## Development
