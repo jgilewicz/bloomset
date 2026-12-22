@@ -8,7 +8,7 @@ from PIL import Image
 
 from bloomset.config import DataConfig, GenerateConfig
 from bloomset.data import prepare_training_set
-from bloomset.generate import generate_samples
+from bloomset.generate import SampleGenerator
 from bloomset.store import LocalStore
 
 
@@ -30,7 +30,7 @@ def _rows(store: LocalStore) -> list[dict[str, Any]]:
 
 def test_generates_per_class_images_with_metadata(store: LocalStore) -> None:
     config = GenerateConfig(batch_size=2, resolution=16, seed=10)
-    out = generate_samples(FakeModel(), store, config, 3, "sana-test")
+    out = SampleGenerator(FakeModel(), store, config, "sana-test").generate(3)
 
     assert out == store.samples_dir
     rows = _rows(store)
@@ -59,11 +59,11 @@ def test_generates_per_class_images_with_metadata(store: LocalStore) -> None:
 
 def test_same_seed_gives_same_images(store: LocalStore, tmp_path: Path) -> None:
     config = GenerateConfig(batch_size=2, resolution=8)
-    generate_samples(FakeModel(), store, config, 3, "m")
+    SampleGenerator(FakeModel(), store, config, "m").generate(3)
     other = LocalStore(tmp_path / "run2")
     other.root.mkdir()
     (other.root / "train").symlink_to(store.train_dir)
-    generate_samples(FakeModel(), other, config, 3, "m")
+    SampleGenerator(FakeModel(), other, config, "m").generate(3)
     for path in store.samples_dir.glob("*.png"):
         assert path.read_bytes() == (other.samples_dir / path.name).read_bytes()
 
@@ -77,20 +77,20 @@ def test_missing_or_empty_metadata_names_prepare_training_set(
         store.train_dir.mkdir()
         store.train_metadata_path.write_text(content)
     with pytest.raises(ValueError, match="prepare_training_set"):
-        generate_samples(FakeModel(), store, GenerateConfig(), 1, "m")
+        SampleGenerator(FakeModel(), store, GenerateConfig(), "m").generate(1)
 
 
 def test_non_empty_samples_dir_is_rejected(store: LocalStore) -> None:
     store.samples_dir.mkdir()
     (store.samples_dir / "old.png").write_bytes(b"x")
     with pytest.raises(ValueError, match="not empty"):
-        generate_samples(FakeModel(), store, GenerateConfig(), 1, "m")
+        SampleGenerator(FakeModel(), store, GenerateConfig(), "m").generate(1)
 
 
 def test_samples_path_that_is_a_file_is_rejected(store: LocalStore) -> None:
     store.samples_dir.write_bytes(b"x")
     with pytest.raises(ValueError, match="is a file"):
-        generate_samples(FakeModel(), store, GenerateConfig(), 1, "m")
+        SampleGenerator(FakeModel(), store, GenerateConfig(), "m").generate(1)
 
 
 def test_wrong_image_count_from_model_is_rejected(store: LocalStore) -> None:
@@ -101,13 +101,9 @@ def test_wrong_image_count_from_model_is_rejected(store: LocalStore) -> None:
             return super().generate(prompts[:-1], **kwargs)
 
     with pytest.raises(ValueError, match="returned 1 images for 2 prompts"):
-        generate_samples(
-            ShortModel(),
-            store,
-            GenerateConfig(batch_size=2, resolution=8),
-            2,
-            "m",
-        )
+        SampleGenerator(
+            ShortModel(), store, GenerateConfig(batch_size=2, resolution=8), "m"
+        ).generate(2)
 
 
 @pytest.mark.parametrize(
@@ -119,5 +115,5 @@ def test_invalid_counts_are_rejected_before_generating(
 ) -> None:
     config = GenerateConfig(batch_size=batch_size)
     with pytest.raises(ValueError, match=match):
-        generate_samples(FakeModel(), store, config, per_class, "m")
+        SampleGenerator(FakeModel(), store, config, "m").generate(per_class)
     assert not store.samples_dir.exists()

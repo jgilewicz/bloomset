@@ -12,8 +12,8 @@ from bloomset.config import (
 )
 from bloomset.data import prepare_training_set
 from bloomset.dataset import AugmentedDataset
-from bloomset.finetune import finetune
-from bloomset.generate import generate_samples
+from bloomset.finetune import Trainer
+from bloomset.generate import SampleGenerator
 from bloomset.models import IBaseModel, load_model
 from bloomset.store import LocalStore
 
@@ -73,7 +73,7 @@ class Bloomset:
     def fit(self, dataset: Path | Dataset[Any]) -> None:
         model = load_model(self.model, self.device)
         prepare_training_set(dataset, self.store, self.config.data)
-        finetune(model, self.store, self.config.finetune)
+        Trainer(model, self.store, self.config.finetune).train()
         self.config.save(self.store.config_path)
         self._model = model
 
@@ -104,13 +104,12 @@ class Bloomset:
             model = load_model(self.config.model, self.device)
             model.load_adapter(self.store.adapter_dir)
             self._model = model
-        generate_samples(
+        SampleGenerator(
             self._model,
             self.store,
             self.config.generate,
-            per_class,
             self.config.model,
-        )
+        ).generate(per_class)
         return AugmentedDataset(self.store)
 
     def run(

@@ -1,3 +1,3 @@
-from bloomset.finetune.train import finetune
+from bloomset.finetune.trainer import Trainer
 
-__all__ = ["finetune"]
+__all__ = ["Trainer"]

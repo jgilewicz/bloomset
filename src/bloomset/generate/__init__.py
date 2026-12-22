@@ -1,3 +1,3 @@
-from bloomset.generate.generate import generate_samples
+from bloomset.generate.generator import SampleGenerator
 
-__all__ = ["generate_samples"]
+__all__ = ["SampleGenerator"]
