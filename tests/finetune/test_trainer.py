@@ -1,5 +1,4 @@
 import json
-from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 
@@ -43,6 +42,7 @@ def test_finetune_writes_loss_log_adapter_and_config(store: LocalStore) -> None:
     assert [json.loads(line)["step"] for line in lines] == list(range(20))
     assert "peak_vram_gb" not in json.loads(lines[-1])
     assert all(json.loads(line)["time_s"] >= 0 for line in lines)
+    assert model.moves == ["encoding", "training"] + ["step"] * 20 + ["restore"]
     saved = json.loads((adapter_dir / FINETUNE_CONFIG_NAME).read_text())
     assert saved == asdict(config)
     fresh = FakeModel()
@@ -176,15 +176,14 @@ def test_each_sample_is_paired_with_its_own_prompt(store: LocalStore) -> None:
 @pytest.mark.parametrize(
     ("failing", "moves"),
     [
-        (None, ["encoding", "training", "step", "step", "restore"]),
         ("encode_images", ["encoding", "restore"]),
         ("training_loss", ["encoding", "training", "restore"]),
     ],
 )
-def test_weights_are_staged_and_always_restored(
+def test_weights_are_restored_when_a_stage_fails(
     store: LocalStore,
     monkeypatch: pytest.MonkeyPatch,
-    failing: str | None,
+    failing: str,
     moves: list[str],
 ) -> None:
     def boom(*args: object, **kwargs: object) -> None:
