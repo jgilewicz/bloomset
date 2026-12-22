@@ -12,6 +12,7 @@ from bloomset.config import (
     FinetuneConfig,
     GenerateConfig,
 )
+from bloomset.constants import DEFAULT_STEPS
 from bloomset.data import prepare_training_set
 from bloomset.dataset import AugmentedDataset
 from bloomset.finetune import Trainer
@@ -44,6 +45,8 @@ class Bloomset:
             "finetune": {},
             "generate": {},
         }
+        if model in DEFAULT_STEPS:
+            sections["finetune"]["steps"] = DEFAULT_STEPS[model]
         for name, value in overrides.items():
             targets = cls._FIELD_TARGETS.get(name)
             if targets is None:

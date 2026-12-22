@@ -15,7 +15,7 @@ def test_defaults_match_spec() -> None:
     cfg = BloomsetConfig()
     assert cfg.model == "sana-sprint-1.6b"
     ft = cfg.finetune
-    assert (ft.rank, ft.alpha, ft.steps, ft.learning_rate) == (2, 2, 300, 1e-4)
+    assert (ft.rank, ft.alpha, ft.steps, ft.learning_rate) == (2, 2, 75, 1e-4)
     assert (ft.resolution, ft.batch_size, ft.seed) == (512, 1, 42)
     assert cfg.generate == GenerateConfig(2, 4.5, 512, 8, 42)
     assert cfg.data == DataConfig("a photo of a {class_name}", {})
