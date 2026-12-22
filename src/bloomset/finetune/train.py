@@ -16,8 +16,16 @@ from bloomset.store import IArtifactStore
 def finetune(
     model: IBaseModel, store: IArtifactStore, config: FinetuneConfig
 ) -> Path:
+    for name in ("steps", "batch_size", "resolution"):
+        value = getattr(config, name)
+        if value < 1:
+            raise ValueError(f"FinetuneConfig.{name} must be >= 1, got {value}")
     rows = _read_rows(store.train_metadata_path)
     adapter_dir = store.adapter_dir
+    if adapter_dir.is_file():
+        raise ValueError(
+            f"adapter path {adapter_dir} is a file, expected a directory"
+        )
     if adapter_dir.exists() and any(adapter_dir.iterdir()):
         raise ValueError(
             f"adapter directory {adapter_dir} is not empty; resuming is "
@@ -28,7 +36,10 @@ def finetune(
     model.add_lora(config.rank, config.alpha)
     params = list(model.trainable_parameters())
     optimizer = torch.optim.AdamW(params, lr=config.learning_rate)
-    on_cuda = params[0].device.type == "cuda"
+    device = params[0].device
+    on_cuda = device.type == "cuda"
+    if on_cuda:
+        torch.cuda.reset_peak_memory_stats(device)
     sampler = torch.Generator().manual_seed(config.seed)
 
     adapter_dir.mkdir(parents=True, exist_ok=True)
@@ -53,8 +64,11 @@ def finetune(
 
             record: dict[str, Any] = {"step": step, "loss": float(loss.item())}
             if on_cuda and step == config.steps - 1:
-                record["peak_vram_gb"] = torch.cuda.max_memory_allocated() / 1e9
+                record["peak_vram_gb"] = (
+                    torch.cuda.max_memory_allocated(device) / 1e9
+                )
             log.write(json.dumps(record) + "\n")
+            log.flush()
 
     model.save_adapter(adapter_dir)
     (adapter_dir / FINETUNE_CONFIG_NAME).write_text(

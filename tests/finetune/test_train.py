@@ -40,7 +40,7 @@ def test_finetune_writes_loss_log_adapter_and_config(store: LocalStore) -> None:
 
     lines = store.loss_log_path.read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["step"] for line in lines] == list(range(20))
-    assert "peak_vram_gb" not in lines[-1]
+    assert "peak_vram_gb" not in json.loads(lines[-1])
     saved = json.loads((adapter_dir / FINETUNE_CONFIG_NAME).read_text())
     assert saved == asdict(config)
     fresh = FakeModel()
@@ -78,6 +78,58 @@ def test_non_empty_adapter_dir_is_rejected(store: LocalStore) -> None:
     (store.adapter_dir / "old.bin").write_bytes(b"x")
     with pytest.raises(ValueError, match="not empty"):
         finetune(FakeModel(), store, FinetuneConfig(steps=1))
+
+
+@pytest.mark.parametrize("field", ["steps", "batch_size", "resolution"])
+def test_invalid_config_is_rejected_before_touching_model(
+    store: LocalStore, field: str
+) -> None:
+    model = FakeModel()
+    with pytest.raises(ValueError, match=field):
+        finetune(model, store, FinetuneConfig(**{field: 0}))
+    assert model.linear is None
+    assert not store.adapter_dir.exists()
+
+
+def test_adapter_path_that_is_a_file_is_rejected(store: LocalStore) -> None:
+    store.adapter_dir.write_bytes(b"x")
+    with pytest.raises(ValueError, match="is a file"):
+        finetune(FakeModel(), store, FinetuneConfig(steps=1))
+
+
+def test_cuda_run_logs_peak_vram_on_last_line_only(
+    store: LocalStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class CudaParam(torch.nn.Parameter):
+        # fakes a CUDA device on a CPU tensor, ty types Tensor.device as a field
+        device = property(  # ty: ignore[invalid-assignment]
+            lambda self: torch.device("cuda:1")
+        )
+
+    class CudaModel(FakeModel):
+        def add_lora(self, rank: int, alpha: int) -> None:
+            super().add_lora(rank, alpha)
+            assert self.linear is not None
+            self.linear.weight = CudaParam(self.linear.weight.data)
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        torch.cuda,
+        "reset_peak_memory_stats",
+        lambda device: calls.append(f"reset {device}"),
+    )
+    monkeypatch.setattr(
+        torch.cuda,
+        "max_memory_allocated",
+        lambda device: calls.append(f"peak {device}") or 2_000_000_000,
+    )
+    finetune(CudaModel(), store, FinetuneConfig(steps=3, resolution=16))
+    rows = [
+        json.loads(line)
+        for line in store.loss_log_path.read_text().splitlines()
+    ]
+    assert [r.get("peak_vram_gb") for r in rows] == [None, None, 2.0]
+    assert calls == ["reset cuda:1", "peak cuda:1"]
 
 
 def test_images_are_cropped_to_resolution(store: LocalStore) -> None:
