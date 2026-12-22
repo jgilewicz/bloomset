@@ -8,8 +8,8 @@
 
 - `bloomset.config`: `BloomsetConfig`, `DataConfig`, `FinetuneConfig`, `GenerateConfig` (dataclasses, JSON `save`/`load`)
 - `bloomset.data`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
-- `bloomset.finetune`: `finetune(model, store, config)` LoRA loop, writes `adapter/` (weights, `losses.jsonl`, `finetune_config.json`), errors if `adapter/` is not empty
-- `bloomset.generate`: `generate_samples(model, store, config, per_class, model_name)` writes `per_class` PNGs per class to `samples/` plus `metadata.jsonl` (seed per batch = `config.seed` + batch index), errors if `samples/` is not empty, caller loads the adapter
+- `bloomset.finetune`: `Trainer(model, store, config).train()` LoRA loop, writes `adapter/` (weights, `losses.jsonl`, `finetune_config.json`), errors if `adapter/` is not empty
+- `bloomset.generate`: `SampleGenerator(model, store, config, model_name).generate(per_class)` writes `per_class` PNGs per class to `samples/` plus `metadata.jsonl` (seed per batch = `config.seed` + batch index), errors if `samples/` is not empty, caller loads the adapter
 - `bloomset.models`: `IBaseModel` Protocol, `SanaSprintModel` (Diffusers + PEFT LoRA), `load_model(name, device)`
 - `bloomset.constants`: model registry `VARIANTS` and other constants
 - `bloomset.store`: `IArtifactStore` Protocol, `LocalStore` (paths only, no IO): `train/`, `train/metadata.jsonl`, `adapter/`, `adapter/losses.jsonl`, `samples/`, `samples/metadata.jsonl`
