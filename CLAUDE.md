@@ -6,6 +6,9 @@
 ## Layout
 
 - `src/bloomset/`: package, `__init__.py` exposes `__version__` only
+  - `config.py`: stdlib dataclasses + JSON, unknown keys raise `ValueError`
+  - `models.py`: `IBaseModel` Protocol, no implementations
+  - `store.py`: `IArtifactStore` Protocol, `LocalStore` (paths only, stages create dirs)
 - `tests/`: mirrors the package
 - `.github/workflows/`: `ci.yml` (PR + main), `release.yml` (tag `v*`, name registered on PyPI)
 
