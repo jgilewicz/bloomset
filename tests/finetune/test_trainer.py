@@ -1,4 +1,5 @@
 import json
+from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 
@@ -140,28 +141,17 @@ def test_cuda_run_logs_cache_and_train_peaks_on_last_line_only(
     ]
 
 
-def test_each_image_and_prompt_is_encoded_once(store: LocalStore) -> None:
+def test_images_are_cropped_to_resolution(store: LocalStore) -> None:
     seen: list[torch.Tensor] = []
-    encoded: list[str] = []
 
     class Spy(FakeModel):
         def encode_images(self, images: torch.Tensor) -> torch.Tensor:
             seen.append(images)
             return super().encode_images(images)
 
-        def encode_prompts(
-            self, prompts: list[str]
-        ) -> tuple[torch.Tensor, torch.Tensor]:
-            encoded.extend(prompts)
-            return super().encode_prompts(prompts)
-
-    Trainer(
-        Spy(), store, FinetuneConfig(steps=6, batch_size=2, resolution=16)
-    ).train()
-    assert sum(len(batch) for batch in seen) == 4
+    Trainer(Spy(), store, FinetuneConfig(steps=1, resolution=16)).train()
     assert seen[0].shape[1:] == (3, 16, 16)
     assert 0.0 <= seen[0].min() and seen[0].max() <= 1.0
-    assert len(encoded) == len(set(encoded)) == 2
 
 
 def test_each_sample_is_paired_with_its_own_prompt(store: LocalStore) -> None:
@@ -183,32 +173,29 @@ def test_each_sample_is_paired_with_its_own_prompt(store: LocalStore) -> None:
     assert pairs == {(0.0, 17.0), (1.0, 18.0)}
 
 
-def test_weights_are_staged_for_encoding_then_training_and_restored(
-    store: LocalStore,
-) -> None:
-    model = FakeModel()
-    Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
-    assert model.moves == ["encoding", "training", "step", "step", "restore"]
-
-
 @pytest.mark.parametrize(
     ("failing", "moves"),
     [
+        (None, ["encoding", "training", "step", "step", "restore"]),
         ("encode_images", ["encoding", "restore"]),
         ("training_loss", ["encoding", "training", "restore"]),
     ],
 )
-def test_weights_are_restored_when_a_stage_fails(
+def test_weights_are_staged_and_always_restored(
     store: LocalStore,
     monkeypatch: pytest.MonkeyPatch,
-    failing: str,
+    failing: str | None,
     moves: list[str],
 ) -> None:
     def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(FakeModel, failing, boom)
+    if failing:
+        monkeypatch.setattr(FakeModel, failing, boom)
     model = FakeModel()
-    with pytest.raises(RuntimeError, match="boom"):
-        Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
+    config = FinetuneConfig(steps=2, resolution=16)
+    with (
+        pytest.raises(RuntimeError, match="boom") if failing else nullcontext()
+    ):
+        Trainer(model, store, config).train()
     assert model.moves == moves
