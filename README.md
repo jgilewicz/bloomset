@@ -8,13 +8,16 @@
 
 ```python
 from pathlib import Path
+from torchvision import transforms
 from bloomset import Bloomset
 
-ds = Bloomset(model="sana-sprint-1.6b", output_dir=Path("out")).run(
-    Path("data/train"), per_class=8
-)
+bs = Bloomset(model="sana-sprint-1.6b", output_dir=Path("out"))
+bs.fit(Path("data/train"))
+ds = bs.augment(per_class=8, transform=transforms.ToTensor())
 img, label = ds[0]
 ```
+
+`augment()` also accepts `synthetic_transform` to override `transform` for generated images, or call `bs.run(Path("data/train"), per_class=8)` to fit and augment in one step.
 
 | Parameter | Config | Default | Notes |
 |---|---|---|---|

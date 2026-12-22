@@ -1,7 +1,9 @@
+from collections.abc import Callable
 from dataclasses import fields
 from pathlib import Path
 from typing import Any, ClassVar
 
+from PIL import Image
 from torch.utils.data import Dataset
 
 from bloomset.config import (
@@ -80,7 +82,12 @@ class Bloomset:
         self.config.save(self.store.config_path)
         self._model = model
 
-    def augment(self, per_class: int) -> AugmentedDataset:
+    def augment(
+        self,
+        per_class: int,
+        transform: Callable[[Image.Image], Any] | None = None,
+        synthetic_transform: Callable[[Image.Image], Any] | None = None,
+    ) -> AugmentedDataset:
         if self._model is None:
             if not self.store.config_path.is_file():
                 raise ValueError(
@@ -113,7 +120,11 @@ class Bloomset:
             self.config.generate,
             self.config.model,
         ).generate(per_class)
-        return AugmentedDataset(self.store)
+        return AugmentedDataset(
+            self.store,
+            transform=transform,
+            synthetic_transform=synthetic_transform,
+        )
 
     def run(
         self, dataset: Path | Dataset[Any], per_class: int

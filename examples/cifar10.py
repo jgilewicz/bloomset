@@ -23,10 +23,10 @@ def main() -> None:
     bloomset = Bloomset(model="sana-sprint-1.6b", output_dir=Path("out"))
     bloomset.fit(data_dir)
 
-    dataset = bloomset.augment(per_class=8)
-    dataset.transform = transforms.Compose(
+    transform = transforms.Compose(
         [transforms.Resize((64, 64)), transforms.ToTensor()]
     )
+    dataset = bloomset.augment(per_class=8, transform=transform)
     loader = DataLoader(dataset, batch_size=8, shuffle=True)
     images, labels = next(iter(loader))
     n_synth = len(dataset.synthetic_subset())

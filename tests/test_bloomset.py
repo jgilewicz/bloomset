@@ -98,6 +98,23 @@ def test_override_mapping_and_unknown_error(tmp_path: Path) -> None:
         Bloomset(bogus_option=1)
 
 
+def test_augment_applies_transforms(
+    src_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _patch_load(monkeypatch, [])
+    bs = Bloomset(
+        "sana-sprint-0.6b", tmp_path / "out", "cpu", steps=1, resolution=16
+    )
+    bs.fit(src_dir)
+    ds = bs.augment(
+        per_class=1,
+        transform=lambda img: ("real", img.size),
+        synthetic_transform=lambda img: ("synth", img.size),
+    )
+    tags = {(ds.is_synthetic(i), ds[i][0][0]) for i in range(len(ds))}
+    assert tags == {(False, "real"), (True, "synth")}
+
+
 @pytest.mark.parametrize("with_config", [False, True])
 def test_augment_before_fit_raises(tmp_path: Path, with_config: bool) -> None:
     out = tmp_path / "run"
