@@ -2,12 +2,13 @@
 
 - Generative dataset augmentation with SANA diffusion transformers and LoRA
 - PyTorch integration, Apache-2.0
-- Status: config, `bloomset.data`, SANA-Sprint model wrapper, `bloomset.finetune` (no generate pipeline yet)
+- Status: config, `bloomset.data`, `bloomset.dataset`, SANA-Sprint model wrapper, `bloomset.finetune` (no generate pipeline yet)
 
 ## Layout
 
 - `bloomset.config`: `BloomsetConfig`, `DataConfig`, `FinetuneConfig`, `GenerateConfig` (dataclasses, JSON `save`/`load`)
 - `bloomset.data`: `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
+- `bloomset.dataset`: `AugmentedDataset(store, transform, synthetic_transform)` lazy real + synthetic PyTorch `Dataset`
 - `bloomset.finetune`: `finetune(model, store, config)` LoRA loop, writes `adapter/` (weights, `losses.jsonl`, `finetune_config.json`), errors if `adapter/` is not empty
 - `bloomset.models`: `IBaseModel` Protocol, `SanaSprintModel` (Diffusers + PEFT LoRA), `load_model(name, device)`
 - `bloomset.constants`: model registry `VARIANTS` and other constants

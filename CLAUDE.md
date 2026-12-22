@@ -9,6 +9,7 @@
   - `constants.py`: all module-level constants (HF org, `VARIANTS`, `LORA_TARGETS`, `SUPPORTED_DEVICES`, `ADAPTER_NAME`, store/adapter file names), nothing else defines them
   - `config/`: `schema.py` stdlib dataclasses (`FinetuneConfig`, `DataConfig`, `GenerateConfig`) + JSON, unknown keys raise `ValueError`
   - `data/`: `prepare.py` `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
+  - `dataset/`: `augmented.py` `AugmentedDataset` (lazy real + synthetic `torch.utils.data.Dataset`)
   - `finetune/`: `train.py` `finetune(model, store, config)` -> adapter dir (loss log `losses.jsonl`, `finetune_config.json`, no resume)
   - `models/`: `base.py` `IBaseModel` Protocol, `sana_sprint.py` `SanaSprintModel` (only module importing Diffusers/PEFT), `registry.py` `load_model`, `utils.py` device helpers
   - `store/`: `base.py` `IArtifactStore` Protocol, `local.py` `LocalStore` (paths only, stages create dirs, incl. `train_metadata_path`, `loss_log_path`, `samples_metadata_path`)
