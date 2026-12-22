@@ -6,6 +6,7 @@ from typing import Any
 from PIL import Image
 from torch.utils.data import Dataset, Subset
 
+from bloomset.constants import METADATA_REQUIRED_FIELDS
 from bloomset.store import IArtifactStore
 
 
@@ -57,9 +58,6 @@ class AugmentedDataset(Dataset[tuple[Any, int]]):
         return Subset(self, indices)
 
 
-_REQUIRED_FIELDS = ("file_name", "label", "class_name")
-
-
 def _read_rows(path: Path, *, required: bool) -> list[dict[str, Any]]:
     hint = "run prepare_training_set first"
     if not path.is_file():
@@ -79,7 +77,7 @@ def _read_rows(path: Path, *, required: bool) -> list[dict[str, Any]]:
             ) from exc
         if not isinstance(row, dict):
             raise ValueError(f"{path}:{line_no}: expected a JSON object")
-        for key in _REQUIRED_FIELDS:
+        for key in METADATA_REQUIRED_FIELDS:
             if key not in row:
                 raise ValueError(f"{path}:{line_no}: missing {key!r}")
         if not isinstance(row["file_name"], str) or not row["file_name"]:
