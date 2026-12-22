@@ -7,13 +7,13 @@ from PIL import Image
 from torchvision.datasets import CIFAR10
 
 from bloomset import AugmentedDataset, Bloomset
+from bloomset.config import FinetuneConfig, GenerateConfig
 from bloomset.constants import VARIANTS
 from bloomset.store import LocalStore
 
 NUM_CLASSES = 3
 IMAGES_PER_CLASS = 20
 PER_CLASS_SYNTH = 8
-STEPS = 20
 TILE_SIZE = 256
 
 
@@ -53,6 +53,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Bloomset on CIFAR-10.")
     parser.add_argument("variant", choices=sorted(VARIANTS))
     parser.add_argument("output_dir", type=Path)
+    parser.add_argument("--steps", type=int, default=FinetuneConfig().steps)
+    parser.add_argument(
+        "--num-steps", type=int, default=GenerateConfig().num_steps
+    )
     args = parser.parse_args()
 
     output_dir: Path = args.output_dir
@@ -65,7 +69,8 @@ def main() -> None:
         Bloomset(
             model=args.variant,
             output_dir=output_dir,
-            steps=STEPS,
+            steps=args.steps,
+            num_steps=args.num_steps,
         ).fit(subset_dir)
         dataset = Bloomset(
             model=args.variant,
@@ -86,6 +91,7 @@ def main() -> None:
         if line.strip()
     ]
     print(f"grid: {grid_path}")
+    print(f"num_steps: {args.num_steps}")
     print(f"loss first: {records[0]['loss']:.6f}")
     print(f"loss last: {records[-1]['loss']:.6f}")
     print(f"peak_vram_gb: {records[-1].get('peak_vram_gb')}")
