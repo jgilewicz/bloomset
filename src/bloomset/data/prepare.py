@@ -49,9 +49,7 @@ def prepare_training_set(
 
     train_dir.mkdir(parents=True, exist_ok=True)
     counts = dict.fromkeys(classes, 0)
-    metadata_path = train_dir / "metadata.jsonl"
-
-    with metadata_path.open("w", encoding="utf-8") as meta_file:
+    with store.train_metadata_path.open("w", encoding="utf-8") as meta_file:
         for idx in range(len(dataset)):
             image, raw_label = dataset[idx]
             label = int(raw_label)

@@ -6,13 +6,14 @@
 ## Layout
 
 - `src/bloomset/`: package, `__init__.py` exposes `__version__` only
-  - `constants.py`: all module-level constants (HF org, `VARIANTS`, `LORA_TARGETS`, `SUPPORTED_DEVICES`, `ADAPTER_NAME`), nothing else defines them
-  - `config/`: `schema.py` stdlib dataclasses + JSON, unknown keys raise `ValueError`
+  - `constants.py`: all module-level constants (HF org, `VARIANTS`, `LORA_TARGETS`, `SUPPORTED_DEVICES`, `ADAPTER_NAME`, store/adapter file names), nothing else defines them
+  - `config/`: `schema.py` stdlib dataclasses (`FinetuneConfig`, `DataConfig`, `GenerateConfig`) + JSON, unknown keys raise `ValueError`
   - `data/`: `prepare.py` `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
+  - `finetune/`: `train.py` `finetune(model, store, config)` -> adapter dir (loss log `losses.jsonl`, `finetune_config.json`, no resume)
   - `models/`: `base.py` `IBaseModel` Protocol, `sana_sprint.py` `SanaSprintModel` (only module importing Diffusers/PEFT), `registry.py` `load_model`, `utils.py` device helpers
-  - `store/`: `base.py` `IArtifactStore` Protocol, `local.py` `LocalStore` (paths only, stages create dirs)
+  - `store/`: `base.py` `IArtifactStore` Protocol, `local.py` `LocalStore` (paths only, stages create dirs, incl. `train_metadata_path`, `loss_log_path`, `samples_metadata_path`)
   - each subpackage `__init__.py` re-exports its public names
-- `tests/`: mirrors the package 1:1 (`tests/models/`, ...), `test_sana_sprint_gpu.py` is `@pytest.mark.gpu` (skipped without CUDA)
+- `tests/`: mirrors the package 1:1 (`tests/models/`, ...), `tests/fakes.py` `FakeModel` (CPU `IBaseModel`, importable as `fakes`), `test_sana_sprint_gpu.py` is `@pytest.mark.gpu` (skipped without CUDA)
 - `.github/workflows/`: `ci.yml` (PR + main), `release.yml` (tag `v*`, name registered on PyPI)
 
 ## Commands
