@@ -41,6 +41,8 @@ def test_finetune_writes_loss_log_adapter_and_config(store: LocalStore) -> None:
     lines = store.loss_log_path.read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["step"] for line in lines] == list(range(20))
     assert "peak_vram_gb" not in json.loads(lines[-1])
+    assert all(json.loads(line)["time_s"] >= 0 for line in lines)
+    assert model.moves == ["encoding", "training"] + ["step"] * 20 + ["restore"]
     saved = json.loads((adapter_dir / FINETUNE_CONFIG_NAME).read_text())
     assert saved == asdict(config)
     fresh = FakeModel()
@@ -97,7 +99,7 @@ def test_adapter_path_that_is_a_file_is_rejected(store: LocalStore) -> None:
         Trainer(FakeModel(), store, FinetuneConfig(steps=1)).train()
 
 
-def test_cuda_run_logs_peak_vram_on_last_line_only(
+def test_cuda_run_logs_cache_and_train_peaks_on_last_line_only(
     store: LocalStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class CudaParam(torch.nn.Parameter):
@@ -113,6 +115,7 @@ def test_cuda_run_logs_peak_vram_on_last_line_only(
             self.linear.weight = CudaParam(self.linear.weight.data)
 
     calls: list[str] = []
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda device: None)
     monkeypatch.setattr(
         torch.cuda,
         "reset_peak_memory_stats",
@@ -129,21 +132,65 @@ def test_cuda_run_logs_peak_vram_on_last_line_only(
         for line in store.loss_log_path.read_text().splitlines()
     ]
     assert [r.get("peak_vram_gb") for r in rows] == [None, None, 2.0]
-    assert calls == ["reset cuda:1", "peak cuda:1"]
+    assert [r.get("peak_vram_cache_gb") for r in rows] == [None, None, 2.0]
+    assert calls == [
+        "reset cuda:1",
+        "peak cuda:1",
+        "reset cuda:1",
+        "peak cuda:1",
+    ]
 
 
 def test_images_are_cropped_to_resolution(store: LocalStore) -> None:
     seen: list[torch.Tensor] = []
 
     class Spy(FakeModel):
-        def training_loss(
-            self, images: torch.Tensor, prompts: list[str]
-        ) -> torch.Tensor:
+        def encode_images(self, images: torch.Tensor) -> torch.Tensor:
             seen.append(images)
-            return super().training_loss(images, prompts)
+            return super().encode_images(images)
 
-    Trainer(
-        Spy(), store, FinetuneConfig(steps=1, batch_size=2, resolution=16)
-    ).train()
-    assert seen[0].shape == (2, 3, 16, 16)
+    Trainer(Spy(), store, FinetuneConfig(steps=1, resolution=16)).train()
+    assert seen[0].shape[1:] == (3, 16, 16)
     assert 0.0 <= seen[0].min() and seen[0].max() <= 1.0
+
+
+def test_each_sample_is_paired_with_its_own_prompt(store: LocalStore) -> None:
+    pairs: set[tuple[float, float]] = set()
+
+    class Spy(FakeModel):
+        def training_loss(
+            self,
+            latents: torch.Tensor,
+            embeds: torch.Tensor,
+            mask: torch.Tensor,
+        ) -> torch.Tensor:
+            green, length = latents[:, 1], embeds[:, 0]
+            pairs.update(zip(green.tolist(), length.tolist(), strict=True))
+            return super().training_loss(latents, embeds, mask)
+
+    config = FinetuneConfig(steps=8, batch_size=2, resolution=16)
+    Trainer(Spy(), store, config).train()
+    assert pairs == {(0.0, 17.0), (1.0, 18.0)}
+
+
+@pytest.mark.parametrize(
+    ("failing", "moves"),
+    [
+        ("encode_images", ["encoding", "restore"]),
+        ("training_loss", ["encoding", "training", "restore"]),
+    ],
+)
+def test_weights_are_restored_when_a_stage_fails(
+    store: LocalStore,
+    monkeypatch: pytest.MonkeyPatch,
+    failing: str,
+    moves: list[str],
+) -> None:
+    def boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(FakeModel, failing, boom)
+    model = FakeModel()
+    with pytest.raises(RuntimeError, match="boom"):
+        Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
+    assert model.moves == moves

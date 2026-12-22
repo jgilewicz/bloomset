@@ -65,7 +65,9 @@ def test_train_step_updates_only_lora(model: SanaSprintModel) -> None:
     before = _base_checksum(model)
     lora_before = [p.detach().clone() for p in model.trainable_parameters()]
     optimizer = torch.optim.AdamW(model.trainable_parameters(), lr=1e-3)
-    loss = model.training_loss(torch.rand(2, 3, 512, 512), ["a rose", "a fern"])
+    latents = model.encode_images(torch.rand(2, 3, 512, 512))
+    embeds, mask = model.encode_prompts(["a rose", "a fern"])
+    loss = model.training_loss(latents, embeds, mask)
     loss.backward()
     optimizer.step()
     assert torch.isfinite(loss)
@@ -102,6 +104,23 @@ def test_adapter_roundtrip_in_new_instance(
 
 
 def test_generate_one_image(model: SanaSprintModel) -> None:
+    (image,) = model.generate(
+        ["a rose"], seed=0, resolution=512, num_steps=4, guidance_scale=4.5
+    )
+    assert image.size == (512, 512)
+
+
+def test_generate_after_staging_and_restore(model: SanaSprintModel) -> None:
+    pipe = model.pipe
+    model.prepare_encoding()
+    assert pipe.transformer.device.type == "cpu"
+    assert pipe.vae.device.type == "cuda"
+    assert pipe.text_encoder.device.type == "cuda"
+    model.prepare_training()
+    assert pipe.transformer.device.type == "cuda"
+    assert pipe.vae.device.type == "cpu"
+    assert pipe.text_encoder.device.type == "cpu"
+    model.restore()
     (image,) = model.generate(
         ["a rose"], seed=0, resolution=512, num_steps=4, guidance_scale=4.5
     )

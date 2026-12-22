@@ -63,32 +63,59 @@ class SanaSprintModel:
             p for p in self.pipe.transformer.parameters() if p.requires_grad
         )
 
-    def training_loss(
-        self, images: torch.Tensor, prompts: list[str]
-    ) -> torch.Tensor:
-        if len(prompts) != images.shape[0]:
-            raise ValueError(
-                f"got {images.shape[0]} images but {len(prompts)} prompts, "
-                "pass one prompt per image"
-            )
-        pipe = self.pipe
+    def encode_images(self, images: torch.Tensor) -> torch.Tensor:
+        vae = self.pipe.vae
         with torch.no_grad():
-            pixels = (images * 2 - 1).to(self.device, pipe.vae.dtype)
-            latent = pipe.vae.encode(pixels).latent
-            x0 = (latent * pipe.vae.config.scaling_factor).float()
-            embeds, mask = pipe.encode_prompt(
+            pixels = (images * 2 - 1).to(self.device, vae.dtype)
+            latent = vae.encode(pixels).latent
+        return (latent * vae.config.scaling_factor).float()
+
+    def encode_prompts(
+        self, prompts: list[str]
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        with torch.no_grad():
+            embeds, mask = self.pipe.encode_prompt(
                 prompts,
                 device=self.device,
                 complex_human_instruction=self._pipeline_default(
                     "complex_human_instruction"
                 ),
             )
-        noise = torch.randn_like(x0)
+        return embeds, mask
+
+    def prepare_encoding(self) -> None:
+        self._place(transformer=torch.device("cpu"), encoders=self.device)
+
+    def prepare_training(self) -> None:
+        self._place(transformer=self.device, encoders=torch.device("cpu"))
+
+    def restore(self) -> None:
+        self._place(transformer=self.device, encoders=self.device)
+
+    def _place(
+        self, *, transformer: torch.device, encoders: torch.device
+    ) -> None:
+        self.pipe.transformer.to(transformer)
+        self.pipe.vae.to(encoders)
+        self.pipe.text_encoder.to(encoders)
+        if self.device.type == "cuda":
+            torch.cuda.empty_cache()
+
+    def training_loss(
+        self, latents: torch.Tensor, embeds: torch.Tensor, mask: torch.Tensor
+    ) -> torch.Tensor:
+        if not latents.shape[0] == embeds.shape[0] == mask.shape[0]:
+            raise ValueError(
+                f"got {latents.shape[0]} latents, {embeds.shape[0]} embeds "
+                f"and {mask.shape[0]} masks, pass one of each per sample"
+            )
+        pipe = self.pipe
+        noise = torch.randn_like(latents)
         # sigma doubles as the transformer's scm timestep: the pipeline's
         # rescaled input latents / sqrt(s^2 + (1-s)^2) is this interpolation
-        sigma = torch.rand(x0.shape[0], device=self.device)
+        sigma = torch.rand(latents.shape[0], device=self.device)
         s = sigma.view(-1, 1, 1, 1)
-        noisy = (1 - s) * x0 + s * noise
+        noisy = (1 - s) * latents + s * noise
         guidance = torch.full_like(
             sigma, self._pipeline_default("guidance_scale")
         ) * float(pipe.transformer.config.guidance_embeds_scale)
@@ -100,7 +127,7 @@ class SanaSprintModel:
             timestep=sigma,
             return_dict=False,
         )[0]
-        return F.mse_loss(pred.float(), noise - x0)
+        return F.mse_loss(pred.float(), noise - latents)
 
     def save_adapter(self, path: Path) -> None:
         transformer = self.pipe.transformer
