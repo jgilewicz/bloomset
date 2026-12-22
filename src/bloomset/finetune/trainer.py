@@ -1,4 +1,5 @@
 import json
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,7 @@ class Trainer:
         adapter_dir.mkdir(parents=True, exist_ok=True)
         with store.loss_log_path.open("w", encoding="utf-8") as log:
             for step in range(config.steps):
+                start = self._now(device)
                 images, prompts = self._sample_batch(rows, sampler)
                 loss = self.model.training_loss(images, prompts)
                 loss.backward()
@@ -50,6 +52,7 @@ class Trainer:
                 record: dict[str, Any] = {
                     "step": step,
                     "loss": float(loss.item()),
+                    "time_s": self._now(device) - start,
                 }
                 if on_cuda and step == config.steps - 1:
                     peak = torch.cuda.max_memory_allocated(device)
@@ -62,6 +65,12 @@ class Trainer:
             json.dumps(asdict(config), indent=2) + "\n", encoding="utf-8"
         )
         return adapter_dir
+
+    @staticmethod
+    def _now(device: torch.device) -> float:
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        return time.perf_counter()
 
     def _check_config(self) -> None:
         for name in ("steps", "batch_size", "resolution"):

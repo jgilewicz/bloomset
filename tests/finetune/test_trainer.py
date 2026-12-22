@@ -41,6 +41,7 @@ def test_finetune_writes_loss_log_adapter_and_config(store: LocalStore) -> None:
     lines = store.loss_log_path.read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["step"] for line in lines] == list(range(20))
     assert "peak_vram_gb" not in json.loads(lines[-1])
+    assert all(json.loads(line)["time_s"] >= 0 for line in lines)
     saved = json.loads((adapter_dir / FINETUNE_CONFIG_NAME).read_text())
     assert saved == asdict(config)
     fresh = FakeModel()
@@ -113,6 +114,7 @@ def test_cuda_run_logs_peak_vram_on_last_line_only(
             self.linear.weight = CudaParam(self.linear.weight.data)
 
     calls: list[str] = []
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda device: None)
     monkeypatch.setattr(
         torch.cuda,
         "reset_peak_memory_stats",
