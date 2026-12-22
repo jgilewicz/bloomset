@@ -108,6 +108,8 @@ class SanaSprintModel:
         self.pipe.text_encoder.to(encoders)
         if self.device.type == "cuda":
             torch.cuda.empty_cache()
+        elif self.device.type == "mps":
+            torch.mps.empty_cache()
 
     def training_loss(
         self, latents: torch.Tensor, embeds: torch.Tensor, mask: torch.Tensor
