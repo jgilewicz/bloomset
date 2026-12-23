@@ -101,6 +101,13 @@ def test_errors(tmp_path: Path) -> None:
             _MemDS([], ["rose"]), LocalStore(tmp_path), DataConfig()
         )
 
+    for name in ("cat/dog", "a\\b", "../escape"):
+        ds_bad_name = _MemDS([(torch.rand(3, 4, 4), 0)], [name])
+        store = LocalStore(tmp_path / "bad_name")
+        with pytest.raises(ValueError, match="outside the training"):
+            prepare_training_set(ds_bad_name, store, DataConfig())
+        assert not store.train_dir.exists()
+
     bad_ds = _MemDS([(torch.rand(3, 4, 4), -1)], ["rose"])
     with pytest.raises(ValueError, match=r"-1.*1"):
         prepare_training_set(bad_ds, LocalStore(tmp_path), DataConfig())

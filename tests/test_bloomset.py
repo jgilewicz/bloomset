@@ -79,6 +79,19 @@ def test_augment_in_fresh_instance_and_run(
     assert len(ds2) == 6 and len(calls) == 3
 
 
+def test_fit_rejects_bad_data_before_loading_weights(
+    src_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[str, str]] = []
+    _patch_load(monkeypatch, calls)
+    out = tmp_path / "out"
+    (out / "train").mkdir(parents=True)
+    (out / "train" / "keep.txt").write_text("x", encoding="utf-8")
+    with pytest.raises(ValueError, match="not empty"):
+        Bloomset("sana-sprint-0.6b", out, "cpu").fit(src_dir)
+    assert calls == []
+
+
 def test_override_mapping_and_unknown_error(tmp_path: Path) -> None:
     bs = Bloomset(
         output_dir=tmp_path / "out",

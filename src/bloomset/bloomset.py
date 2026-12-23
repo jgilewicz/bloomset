@@ -79,8 +79,8 @@ class Bloomset:
         self._model: IBaseModel | None = None
 
     def fit(self, dataset: Path | Dataset[Any]) -> None:
-        model = load_model(self.model, self.device)
         prepare_training_set(dataset, self.store, self.config.data)
+        model = load_model(self.model, self.device)
         Trainer(model, self.store, self.config.finetune).train()
         self.config.save(self.store.config_path)
         self._model = model

@@ -70,7 +70,7 @@ class Trainer:
         return time.perf_counter()
 
     def _check_config(self) -> None:
-        for name in ("steps", "batch_size", "resolution"):
+        for name in ("rank", "alpha", "steps", "batch_size", "resolution"):
             value = getattr(self.config, name)
             if value < 1:
                 raise ValueError(
