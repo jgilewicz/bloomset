@@ -50,7 +50,7 @@ def store(tmp_path: Path) -> LocalStore:
                 "text": f"a {name}",
                 "seed": 42 + i,
                 "batch_index": 0,
-                "model": "sana-sprint-0.6b",
+                "model": "sana-0.6b",
                 "adapter": "adapter",
                 "num_steps": 2,
                 "guidance_scale": 4.5,

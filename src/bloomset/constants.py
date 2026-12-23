@@ -1,12 +1,12 @@
 HF_ORG = "Efficient-Large-Model"
-DEFAULT_MODEL = "sana-sprint-1.6b"
+DEFAULT_MODEL = "sana-1.6b"
 VARIANTS: dict[str, str] = {
-    "sana-sprint-1.6b": f"{HF_ORG}/Sana_Sprint_1.6B_1024px_diffusers",
-    "sana-sprint-0.6b": f"{HF_ORG}/Sana_Sprint_0.6B_1024px_diffusers",
+    "sana-1.6b": f"{HF_ORG}/Sana_1600M_512px_diffusers",
+    "sana-0.6b": f"{HF_ORG}/Sana_600M_512px_diffusers",
 }
 DEFAULT_STEPS: dict[str, int] = {
-    "sana-sprint-1.6b": 150,
-    "sana-sprint-0.6b": 75,
+    "sana-1.6b": 300,
+    "sana-0.6b": 300,
 }
 SUPPORTED_DEVICES = ("cuda", "mps", "cpu")
 LORA_TARGETS = ["to_q", "to_k", "to_v", "to_out.0"]

@@ -1,6 +1,6 @@
 from bloomset.constants import VARIANTS
 from bloomset.models.base import IBaseModel
-from bloomset.models.sana_sprint import SanaSprintModel
+from bloomset.models.sana import SanaModel
 
 
 def load_model(name: str, device: str = "cuda") -> IBaseModel:
@@ -8,4 +8,4 @@ def load_model(name: str, device: str = "cuda") -> IBaseModel:
         raise ValueError(
             f"unknown model {name!r}, known models: {sorted(VARIANTS)}"
         )
-    return SanaSprintModel(VARIANTS[name], device)
+    return SanaModel(VARIANTS[name], device)

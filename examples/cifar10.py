@@ -28,7 +28,7 @@ def main() -> None:
     else:
         device = "cpu"
     bloomset = Bloomset(
-        model="sana-sprint-0.6b", output_dir=Path("out"), device=device
+        model="sana-0.6b", output_dir=Path("out"), device=device
     )
     bloomset.fit(data_dir)
 

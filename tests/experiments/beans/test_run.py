@@ -12,7 +12,7 @@ from experiments.beans.classifier import Classifier, StepCallback, Transforms
 from experiments.beans.folds import Folds
 from experiments.beans.run import BeansRun, RunSettings
 
-VARIANT = "sana-sprint-0.6b"
+VARIANT = "sana-0.6b"
 SETTINGS = RunSettings(
     device="cpu",
     steps=2,
