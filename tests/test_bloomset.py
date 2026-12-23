@@ -132,3 +132,35 @@ def test_augment_before_fit_raises(tmp_path: Path, with_config: bool) -> None:
         )
     with pytest.raises(ValueError, match=r"fit\(\)"):
         Bloomset(output_dir=out, device="cpu").augment(2)
+
+
+def test_reproducible_metadata_same_seed(
+    src_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _patch_load(monkeypatch, [])
+
+    def _run(name: str, seed: int) -> list[dict[str, object]]:
+        out = tmp_path / name
+        Bloomset(
+            "sana-sprint-0.6b",
+            out,
+            "cpu",
+            steps=2,
+            resolution=16,
+            seed=seed,
+        ).run(src_dir, per_class=2)
+        lines = (
+            LocalStore(out)
+            .samples_metadata_path.read_text(encoding="utf-8")
+            .splitlines()
+        )
+        return [
+            {k: v for k, v in json.loads(line).items() if k != "adapter"}
+            for line in lines
+        ]
+
+    first = _run("run_a", seed=7)
+    second = _run("run_b", seed=7)
+    other = _run("run_c", seed=99)
+    assert first and first == second
+    assert [r["seed"] for r in first] != [r["seed"] for r in other]
