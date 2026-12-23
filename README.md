@@ -90,15 +90,19 @@ Keyword overrides map directly to the dataclasses in [src/bloomset/config/schema
 |---|---|---|---|
 | `caption_template` | `DataConfig` | `str` | `"a photo of a {class_name}"` |
 | `captions` | `DataConfig` | `dict[str, str]` | `{}` |
-| `rank` | `FinetuneConfig` | `int` | `2` |
-| `alpha` | `FinetuneConfig` | `int` | `2` |
-| `steps` | `FinetuneConfig` | `int` | `300` (both models, temporary) |
+| `rank` | `FinetuneConfig` | `int` | `16` |
+| `alpha` | `FinetuneConfig` | `int` | `16` |
+| `steps` | `FinetuneConfig` | `int` | `2400` (both models) |
 | `learning_rate` | `FinetuneConfig` | `float` | `1e-4` |
-| `num_steps` | `GenerateConfig` | `int` | `20` |
+| `num_steps` | `GenerateConfig` | `int` | `10` |
 | `guidance_scale` | `GenerateConfig` | `float` | `4.5` |
 | `resolution` | `FinetuneConfig`, `GenerateConfig` | `int` | `512` |
-| `batch_size` | `FinetuneConfig`, `GenerateConfig` | `int` | `1` (finetune), `8` (generate) |
+| `batch_size` | `FinetuneConfig`, `GenerateConfig` | `int` | `1` (finetune), `4` (generate) |
 | `seed` | `FinetuneConfig`, `GenerateConfig` | `int` | `42` |
+
+- Defaults chosen by KID on Beans fold-0 train (sweep over 300/600/1000/1500/2400 steps), not by test accuracy
+- Generation at 10 steps matched 20 steps in KID
+- Generation `batch_size` 4 keeps peak generation VRAM near 9 GB (`sana-0.6b`) and 11 GB (`sana-1.6b`)
 
 ## Supported models and devices
 

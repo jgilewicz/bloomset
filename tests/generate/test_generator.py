@@ -49,7 +49,7 @@ def test_generates_per_class_images_with_metadata(store: LocalStore) -> None:
         "batch_index": 0,
         "model": "sana-test",
         "adapter": store.adapter_dir.name,
-        "num_steps": 20,
+        "num_steps": 10,
         "guidance_scale": 4.5,
         "resolution": 16,
         "synthetic": True,

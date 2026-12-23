@@ -8,9 +8,9 @@ from bloomset.constants import DEFAULT_MODEL
 
 @dataclass
 class FinetuneConfig:
-    rank: int = 2
-    alpha: int = 2
-    steps: int = 300
+    rank: int = 16
+    alpha: int = 16
+    steps: int = 2400
     learning_rate: float = 1e-4
     resolution: int = 512
     batch_size: int = 1
@@ -25,10 +25,10 @@ class DataConfig:
 
 @dataclass
 class GenerateConfig:
-    num_steps: int = 20
+    num_steps: int = 10
     guidance_scale: float = 4.5
     resolution: int = 512
-    batch_size: int = 8
+    batch_size: int = 4
     seed: int = 42
 
 

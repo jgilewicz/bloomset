@@ -105,7 +105,7 @@ def test_override_mapping_and_unknown_error(tmp_path: Path) -> None:
         assert (sec.resolution, sec.batch_size, sec.seed) == (256, 3, 7)
     with pytest.raises(ValueError, match="bogus_option"):
         Bloomset(bogus_option=1)
-    for model, steps in (("sana-0.6b", 300), ("sana-1.6b", 300)):
+    for model, steps in (("sana-0.6b", 2400), ("sana-1.6b", 2400)):
         assert Bloomset(model, device="cpu").config.finetune.steps == steps
 
 

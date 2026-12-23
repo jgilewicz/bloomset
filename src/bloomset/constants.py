@@ -4,9 +4,10 @@ VARIANTS: dict[str, str] = {
     "sana-1.6b": f"{HF_ORG}/Sana_1600M_512px_diffusers",
     "sana-0.6b": f"{HF_ORG}/Sana_600M_512px_diffusers",
 }
+# chosen by a samples-only sweep on fold-0 train (KID), not by test accuracy
 DEFAULT_STEPS: dict[str, int] = {
-    "sana-1.6b": 300,
-    "sana-0.6b": 300,
+    "sana-1.6b": 2400,
+    "sana-0.6b": 2400,
 }
 SUPPORTED_DEVICES = ("cuda", "mps", "cpu")
 LORA_TARGETS = ["to_q", "to_k", "to_v", "to_out.0"]

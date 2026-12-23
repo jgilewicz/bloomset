@@ -15,16 +15,21 @@ def test_defaults_match_spec() -> None:
     cfg = BloomsetConfig()
     assert cfg.model == "sana-0.6b"
     ft = cfg.finetune
-    assert (ft.rank, ft.alpha, ft.steps, ft.learning_rate) == (2, 2, 300, 1e-4)
+    assert (ft.rank, ft.alpha, ft.steps, ft.learning_rate) == (
+        16,
+        16,
+        2400,
+        1e-4,
+    )
     assert (ft.resolution, ft.batch_size, ft.seed) == (512, 1, 42)
-    assert cfg.generate == GenerateConfig(20, 4.5, 512, 8, 42)
+    assert cfg.generate == GenerateConfig(10, 4.5, 512, 4, 42)
     assert cfg.data == DataConfig("a photo of a {class_name}", {})
 
 
 def test_kwargs_override() -> None:
     cfg = BloomsetConfig(finetune=FinetuneConfig(rank=8, steps=10))
     assert (cfg.finetune.rank, cfg.finetune.steps) == (8, 10)
-    assert cfg.finetune.alpha == 2
+    assert cfg.finetune.alpha == 16
 
 
 def test_save_then_load_roundtrip(tmp_path: Path) -> None:
