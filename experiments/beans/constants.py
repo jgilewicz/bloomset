@@ -10,8 +10,21 @@ EVAL_EVERY = 20
 IMAGE_SIZE = 128
 BATCH_SIZE = 32
 LEARNING_RATE = 1e-3
-ARMS = ("original", "classic", "synthetic")
-COMPARISONS = ("original", "classic")
+ARMS = ("original", "classic", "synthetic", "classic_synthetic")
+COMPARISONS = (
+    ("classic", "original"),
+    ("synthetic", "original"),
+    ("classic_synthetic", "original"),
+    ("synthetic", "classic"),
+    ("classic_synthetic", "classic"),
+)
+FINETUNE_STEPS: dict[str, int] = {
+    "sana-sprint-0.6b": 75,
+    "sana-sprint-1.6b": 150,
+}
+LORA_RANK = 2
+LORA_ALPHA = 2
+GENERATE_STEPS = 2
 ALPHA = 0.05
 WANDB_PROJECT = "bloomset-beans"
 IMAGENET_MEAN = (0.485, 0.456, 0.406)

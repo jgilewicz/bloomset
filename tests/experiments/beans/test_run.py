@@ -9,7 +9,7 @@ from PIL import Image
 from torchvision.datasets import ImageFolder
 
 from experiments.beans.classifier import Classifier, StepCallback, Transforms
-from experiments.beans.constants import CAPTIONS
+from experiments.beans.constants import ARMS, CAPTIONS, LORA_ALPHA, LORA_RANK
 from experiments.beans.folds import Folds
 from experiments.beans.run import BeansRun, RunSettings
 
@@ -43,10 +43,12 @@ def test_run_writes_json_with_all_arms_and_skips_when_present(
     path = runner.run(VARIANT, fold=1)
 
     result = json.loads(path.read_text())
-    assert set(result["accuracies"]) == {"original", "classic", "synthetic"}
+    assert set(result["accuracies"]) == set(ARMS)
     assert result["config"]["n_train"] == 24 and result["config"]["n_test"] == 6
     assert result["config"]["steps"] == 2
     assert result["config"]["bloomset"]["data"]["captions"] == CAPTIONS
+    assert result["config"]["bloomset"]["finetune"]["rank"] == LORA_RANK
+    assert result["config"]["bloomset"]["finetune"]["alpha"] == LORA_ALPHA
     assert result["peak_vram_gb"] is None
     runner.run(VARIANT, fold=1)
     assert loads == [VARIANT]
@@ -103,7 +105,7 @@ def test_no_test_image_reaches_finetune_or_any_training_set(
     ]
     assert len(finetune_pixels) == 24
     assert not set(finetune_pixels) & set(test_pixels)
-    assert len(seen) == 3
+    assert [len(ds) for ds in seen] == [24, 24, 30, 30]
     for train_set in seen:
         for image, _ in train_set:
             assert not any(torch.equal(image, t) for t in test_tensors)

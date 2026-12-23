@@ -15,7 +15,7 @@ import wandb
 from torch.utils.data import Subset
 from torchvision.datasets import ImageFolder
 
-from bloomset import Bloomset
+from bloomset import AugmentedDataset, Bloomset
 from experiments.beans.classifier import (
     Classifier,
     StepCallback,
@@ -24,6 +24,10 @@ from experiments.beans.classifier import (
 from experiments.beans.constants import (
     ARMS,
     CAPTIONS,
+    FINETUNE_STEPS,
+    GENERATE_STEPS,
+    LORA_ALPHA,
+    LORA_RANK,
     N_FOLDS,
     SEED,
     STEPS,
@@ -94,11 +98,19 @@ class BeansRun:
         work = self.out / "work" / f"{variant}-fold{fold}"
         # a crashed attempt leaves a non-empty train dir that fit() rejects
         shutil.rmtree(work, ignore_errors=True)
+        defaults: dict[str, Any] = {
+            "captions": dict(CAPTIONS),
+            "rank": LORA_RANK,
+            "alpha": LORA_ALPHA,
+            "num_steps": GENERATE_STEPS,
+        }
+        if variant in FINETUNE_STEPS:
+            defaults["steps"] = FINETUNE_STEPS[variant]
         bloomset = Bloomset(
             model=variant,
             output_dir=work,
             device=settings.device,
-            **{"captions": dict(CAPTIONS), **settings.overrides},
+            **{**defaults, **settings.overrides},
         )
         timings, vram = self._finetune(bloomset, folder, train_idx)
         started = time.perf_counter()
@@ -109,14 +121,16 @@ class BeansRun:
         if vram is not None:
             vram["generate"] = torch.cuda.max_memory_allocated() / 1e9
 
+        classic = Transforms.classic()
         arm_sets: dict[str, Any] = {
             "original": Subset(
                 ImageFolder(self.data, Transforms.base()), train_idx
             ),
-            "classic": Subset(
-                ImageFolder(self.data, Transforms.classic()), train_idx
-            ),
+            "classic": Subset(ImageFolder(self.data, classic), train_idx),
             "synthetic": synthetic,
+            "classic_synthetic": AugmentedDataset(
+                bloomset.store, transform=classic, synthetic_transform=classic
+            ),
         }
         test_set = Subset(ImageFolder(self.data, Transforms.base()), test_idx)
         classifier = Classifier(settings.device, settings.steps)
