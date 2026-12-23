@@ -19,12 +19,12 @@
 - `assets/`: README logos (`logo.svg`, `logo-dark.svg`) and sample output grid (`flowers_samples.png`)
 - `examples/cifar10.py`: minimal CIFAR-10 usage example, `sana-sprint-0.6b`, picks cuda/mps/cpu (not run by `just check`)
 - `tests/`: mirrors the package 1:1 (`tests/models/`, ...), `tests/fakes.py` `FakeModel` (CPU `IBaseModel`, importable as `fakes`), `test_sana_sprint_gpu.py` and `test_bloomset_gpu.py` are `@pytest.mark.gpu` (skipped without CUDA)
-- `.github/workflows/`: `ci.yml` (PR + main), `release.yml` (tag `v*`, name registered on PyPI)
+- `.github/workflows/`: `ci.yml` (PR + main; 3.11/3.13 checks, Coveralls upload from 3.13, wheel size/import job), `release.yml` (tag `v*`, name registered on PyPI)
 
 ## Commands
 
 - `uv sync`: install deps and dev group
-- `just check`: ruff check, ruff format --check, ty check, pytest -q (GPU tests skip)
+- `just check`: ruff check, ruff format --check, ty check, pytest -q with `--cov=bloomset` (80% gate, writes `coverage.lcov`; GPU tests skip)
 - `uv run pytest -q -m gpu`: GPU tests, downloads weights
 - `just build`: `uv build`
 - `prek run --all-files`: hooks
