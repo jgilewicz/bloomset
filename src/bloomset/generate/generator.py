@@ -84,7 +84,7 @@ class SampleGenerator:
                     "seed": seed,
                     "batch_index": batch_index,
                     "model": self.model_name,
-                    "adapter": str(self.store.adapter_dir),
+                    "adapter": self.store.adapter_dir.name,
                     "num_steps": config.num_steps,
                     "guidance_scale": config.guidance_scale,
                     "resolution": config.resolution,
