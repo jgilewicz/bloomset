@@ -3,6 +3,8 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+from bloomset.constants import DEFAULT_MODEL
+
 
 @dataclass
 class FinetuneConfig:
@@ -32,7 +34,7 @@ class GenerateConfig:
 
 @dataclass
 class BloomsetConfig:
-    model: str = "sana-sprint-1.6b"
+    model: str = DEFAULT_MODEL
     data: DataConfig = field(default_factory=DataConfig)
     finetune: FinetuneConfig = field(default_factory=FinetuneConfig)
     generate: GenerateConfig = field(default_factory=GenerateConfig)
