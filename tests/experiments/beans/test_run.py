@@ -9,6 +9,7 @@ from PIL import Image
 from torchvision.datasets import ImageFolder
 
 from experiments.beans.classifier import Classifier, StepCallback, Transforms
+from experiments.beans.constants import CAPTIONS
 from experiments.beans.folds import Folds
 from experiments.beans.run import BeansRun, RunSettings
 
@@ -45,6 +46,7 @@ def test_run_writes_json_with_all_arms_and_skips_when_present(
     assert set(result["accuracies"]) == {"original", "classic", "synthetic"}
     assert result["config"]["n_train"] == 24 and result["config"]["n_test"] == 6
     assert result["config"]["steps"] == 2
+    assert result["config"]["bloomset"]["data"]["captions"] == CAPTIONS
     assert result["peak_vram_gb"] is None
     runner.run(VARIANT, fold=1)
     assert loads == [VARIANT]

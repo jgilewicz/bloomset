@@ -23,6 +23,7 @@ from experiments.beans.classifier import (
 )
 from experiments.beans.constants import (
     ARMS,
+    CAPTIONS,
     N_FOLDS,
     SEED,
     STEPS,
@@ -97,7 +98,7 @@ class BeansRun:
             model=variant,
             output_dir=work,
             device=settings.device,
-            **settings.overrides,
+            **{"captions": dict(CAPTIONS), **settings.overrides},
         )
         timings, vram = self._finetune(bloomset, folder, train_idx)
         started = time.perf_counter()
