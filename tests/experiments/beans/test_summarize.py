@@ -11,7 +11,9 @@ CLASSIC = [0.75, 0.74, 0.76, 0.73, 0.77]
 SYNTHETIC = [0.80, 0.83, 0.79, 0.82, 0.81]
 
 
-def _write_runs(results: Path, variant: str, same: bool = False) -> None:
+def _write_runs(
+    results: Path, variant: str, same: bool = False, seed: int = 0
+) -> None:
     results.mkdir(exist_ok=True)
     for fold, (o, c, s) in enumerate(
         zip(ORIGINAL, CLASSIC, SYNTHETIC, strict=True)
@@ -21,7 +23,12 @@ def _write_runs(results: Path, variant: str, same: bool = False) -> None:
             "classic": c,
             "synthetic": o if same else s,
         }
-        run = {"variant": variant, "fold": fold, "accuracies": accuracies}
+        run = {
+            "variant": variant,
+            "fold": fold,
+            "accuracies": accuracies,
+            "config": {"n_folds": 5, "seed": seed},
+        }
         (results / f"{variant}-fold{fold}.json").write_text(json.dumps(run))
 
 
@@ -47,4 +54,25 @@ def test_summary_marks_identical_arms_as_undefined(tmp_path: Path) -> None:
 
 def test_summary_rejects_empty_results_dir(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="no run JSONs"):
+        Summary(tmp_path)
+
+
+def test_summary_rejects_missing_fold(tmp_path: Path) -> None:
+    _write_runs(tmp_path, "sana-sprint-0.6b")
+    (tmp_path / "sana-sprint-0.6b-fold3.json").unlink()
+    with pytest.raises(ValueError, match="expected"):
+        Summary(tmp_path)
+
+
+def test_summary_ignores_stray_files_but_rejects_mixed_configs(
+    tmp_path: Path,
+) -> None:
+    _write_runs(tmp_path, "sana-sprint-0.6b")
+    stale = tmp_path / "sana-sprint-0.6b-fold0.json"
+    (tmp_path / "sana-sprint-0.6b-fold0-old.json").write_text(stale.read_text())
+    assert Summary(tmp_path).variants["sana-sprint-0.6b"]["n_folds"] == 5
+    run = json.loads(stale.read_text())
+    run["config"]["seed"] = 1
+    stale.write_text(json.dumps(run))
+    with pytest.raises(ValueError, match="different configs"):
         Summary(tmp_path)

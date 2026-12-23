@@ -19,6 +19,11 @@ class BeansSubset:
         self.seed = seed
 
     def write(self) -> Path:
+        if self.out.exists() and any(self.out.iterdir()):
+            raise ValueError(
+                f"output directory {self.out} is not empty; "
+                "use a new directory or empty it"
+            )
         dataset = load_dataset(DATASET_ID, split="train")
         names: list[str] = dataset.features["labels"].names
         rng = random.Random(self.seed)

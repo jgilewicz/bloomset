@@ -1,6 +1,7 @@
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -14,24 +15,32 @@ COMPARISONS = ("original", "classic")
 
 
 class Summary:
+    _FILENAME = re.compile(r"(?P<variant>.+)-fold(?P<fold>\d+)\.json")
+
     def __init__(self, results: Path) -> None:
         self.results = results
-        runs = [
-            json.loads(path.read_text(encoding="utf-8"))
-            for path in sorted(results.glob("*-fold*.json"))
-        ]
-        if not runs:
+        by_variant: dict[str, dict[int, dict[str, Any]]] = {}
+        for path in sorted(results.glob("*-fold[0-9]*.json")):
+            match = self._FILENAME.fullmatch(path.name)
+            if match is None:
+                continue
+            variant, fold = match["variant"], int(match["fold"])
+            run = json.loads(path.read_text(encoding="utf-8"))
+            if run["variant"] != variant or run["fold"] != fold:
+                raise ValueError(
+                    f"{path} holds variant {run['variant']!r} fold "
+                    f"{run['fold']}, filename says {variant!r} fold {fold}"
+                )
+            by_variant.setdefault(variant, {})[fold] = run
+        if not by_variant:
             raise ValueError(
-                f"no run JSONs (*-fold*.json) in {results}; "
+                f"no run JSONs (<variant>-fold<k>.json) in {results}; "
                 "run experiments.beans.run first"
             )
-        self.variants: dict[str, dict[str, Any]] = {}
-        for variant in sorted({run["variant"] for run in runs}):
-            mine = sorted(
-                (r for r in runs if r["variant"] == variant),
-                key=lambda r: r["fold"],
-            )
-            self.variants[variant] = self._summarize_variant(mine)
+        self.variants: dict[str, dict[str, Any]] = {
+            variant: self._summarize_variant(variant, by_variant[variant])
+            for variant in sorted(by_variant)
+        }
 
     def write(self) -> None:
         (self.results / "results.json").write_text(
@@ -43,7 +52,22 @@ class Summary:
         self._chart().savefig(self.results / "results.png", dpi=150)
 
     @staticmethod
-    def _summarize_variant(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    def _summarize_variant(
+        variant: str, by_fold: dict[int, dict[str, Any]]
+    ) -> dict[str, Any]:
+        runs = [by_fold[fold] for fold in sorted(by_fold)]
+        configs = [json.dumps(run["config"], sort_keys=True) for run in runs]
+        if len(set(configs)) > 1:
+            raise ValueError(
+                f"{variant}: folds were run with different configs, "
+                "rerun them with the same settings"
+            )
+        expected = set(range(runs[0]["config"]["n_folds"]))
+        if set(by_fold) != expected:
+            raise ValueError(
+                f"{variant}: found folds {sorted(by_fold)}, expected "
+                f"{sorted(expected)}, rerun the missing ones first"
+            )
         scores = {arm: [run["accuracies"][arm] for run in runs] for arm in ARMS}
         summary: dict[str, Any] = {
             "n_folds": len(runs),
@@ -61,15 +85,18 @@ class Summary:
         }
         for other in COMPARISONS:
             test = stats.ttest_rel(scores["synthetic"], scores[other])
-            p_value = None if math.isnan(test.pvalue) else float(test.pvalue)
+            t_stat = Summary._finite(test.statistic)
+            p_value = Summary._finite(test.pvalue)
             summary["ttests"][other] = {
-                "t": None
-                if math.isnan(test.statistic)
-                else float(test.statistic),
+                "t": t_stat,
                 "p": p_value,
                 "significant": p_value is not None and p_value < ALPHA,
             }
         return summary
+
+    @staticmethod
+    def _finite(value: float) -> float | None:
+        return float(value) if math.isfinite(value) else None
 
     def _markdown(self) -> str:
         rows = [

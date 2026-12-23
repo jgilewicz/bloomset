@@ -5,12 +5,14 @@ from torchvision.datasets import ImageFolder
 from experiments.beans.classifier import Classifier, Transforms
 
 
-def test_classifier_trains_one_epoch_and_reports_it(beans_folder: Path) -> None:
+def test_classifier_trains_exact_steps_and_reports_them(
+    beans_folder: Path,
+) -> None:
     dataset = ImageFolder(beans_folder, Transforms.base())
-    epochs: list[tuple[int, float, float]] = []
-    accuracy = Classifier("cpu", epochs=1).train(
-        dataset, dataset, lambda *row: epochs.append(row)
+    logged: list[tuple[int, float, float]] = []
+    accuracy = Classifier("cpu", steps=3).train(
+        dataset, dataset, lambda *row: logged.append(row)
     )
     assert 0.0 <= accuracy <= 1.0
-    assert len(epochs) == 1 and epochs[0][0] == 0
-    assert epochs[0][2] == accuracy
+    assert [row[0] for row in logged] == [3]
+    assert logged[0][2] == accuracy

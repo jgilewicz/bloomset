@@ -9,16 +9,17 @@ from torchvision.models import resnet18
 
 from experiments.beans.constants import (
     BATCH_SIZE,
-    EPOCHS,
+    EVAL_EVERY,
     IMAGE_SIZE,
     IMAGENET_MEAN,
     IMAGENET_STD,
     LEARNING_RATE,
     NUM_CLASSES,
     SEED,
+    STEPS,
 )
 
-EpochCallback = Callable[[int, float, float], None]
+StepCallback = Callable[[int, float, float], None]
 
 
 class Transforms:
@@ -49,17 +50,17 @@ class Transforms:
 
 class Classifier:
     def __init__(
-        self, device: str, epochs: int = EPOCHS, seed: int = SEED
+        self, device: str, steps: int = STEPS, seed: int = SEED
     ) -> None:
         self.device = device
-        self.epochs = epochs
+        self.steps = steps
         self.seed = seed
 
     def train(
         self,
         train_set: Dataset[tuple[torch.Tensor, int]],
         test_set: Dataset[tuple[torch.Tensor, int]],
-        on_epoch: EpochCallback | None = None,
+        on_step: StepCallback | None = None,
     ) -> float:
         torch.manual_seed(self.seed)
         model = resnet18(weights=None, num_classes=NUM_CLASSES)
@@ -72,30 +73,38 @@ class Classifier:
             generator=torch.Generator().manual_seed(self.seed),
         )
         accuracy = 0.0
-        for epoch in range(self.epochs):
-            loss = self._train_epoch(model, optimizer, loader)
-            accuracy = self._evaluate(model, test_set)
-            if on_epoch is not None:
-                on_epoch(epoch, loss, accuracy)
+        losses: list[float] = []
+        step = 0
+        model.train()
+        while step < self.steps:
+            for images, labels in loader:
+                losses.append(
+                    self._train_step(model, optimizer, images, labels)
+                )
+                step += 1
+                if step % EVAL_EVERY == 0 or step == self.steps:
+                    accuracy = self._evaluate(model, test_set)
+                    if on_step is not None:
+                        on_step(step, sum(losses) / len(losses), accuracy)
+                    losses.clear()
+                    model.train()
+                if step == self.steps:
+                    break
         return accuracy
 
-    def _train_epoch(
+    def _train_step(
         self,
         model: nn.Module,
         optimizer: torch.optim.Optimizer,
-        loader: DataLoader[tuple[torch.Tensor, int]],
+        images: torch.Tensor,
+        labels: torch.Tensor,
     ) -> float:
-        model.train()
-        total, count = 0.0, 0
-        for images, labels in loader:
-            images, labels = images.to(self.device), labels.to(self.device)
-            loss = nn.functional.cross_entropy(model(images), labels)
-            optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
-            total += loss.item() * len(labels)
-            count += len(labels)
-        return total / count
+        images, labels = images.to(self.device), labels.to(self.device)
+        loss = nn.functional.cross_entropy(model(images), labels)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        return loss.item()
 
     @torch.no_grad()
     def _evaluate(
