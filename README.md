@@ -42,7 +42,7 @@ from pathlib import Path
 from torchvision import transforms
 from bloomset import Bloomset
 
-bs = Bloomset(model="sana-1.6b", output_dir=Path("out"))
+bs = Bloomset(model="sana-0.6b", output_dir=Path("out"))
 bs.fit(Path("data/train"))
 ds = bs.augment(per_class=8, transform=transforms.ToTensor())
 image, label = ds[0]
@@ -80,7 +80,7 @@ Constructor arguments on `Bloomset(model, output_dir, device, **overrides)`:
 
 | Argument | Default | Notes |
 |---|---|---|
-| `model` | `"sana-1.6b"` | `"sana-1.6b"` or `"sana-0.6b"` |
+| `model` | `"sana-0.6b"` | `"sana-0.6b"` or `"sana-1.6b"` |
 | `output_dir` | `Path("bloomset_output")` | Artifact root (`config.json`, `train/`, `adapter/`, `samples/`) |
 | `device` | `"cuda"` | `"cuda"`, `"mps"`, or `"cpu"` |
 

@@ -13,7 +13,7 @@ from bloomset.config import (
 
 def test_defaults_match_spec() -> None:
     cfg = BloomsetConfig()
-    assert cfg.model == "sana-1.6b"
+    assert cfg.model == "sana-0.6b"
     ft = cfg.finetune
     assert (ft.rank, ft.alpha, ft.steps, ft.learning_rate) == (2, 2, 300, 1e-4)
     assert (ft.resolution, ft.batch_size, ft.seed) == (512, 1, 42)

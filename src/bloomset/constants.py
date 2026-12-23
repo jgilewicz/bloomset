@@ -1,5 +1,5 @@
 HF_ORG = "Efficient-Large-Model"
-DEFAULT_MODEL = "sana-1.6b"
+DEFAULT_MODEL = "sana-0.6b"
 VARIANTS: dict[str, str] = {
     "sana-1.6b": f"{HF_ORG}/Sana_1600M_512px_diffusers",
     "sana-0.6b": f"{HF_ORG}/Sana_600M_512px_diffusers",
