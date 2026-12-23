@@ -40,6 +40,15 @@ dev = [
     "ruff>=0.17.8",
     "ty>=1.5.0",
 ]
+experiments = [
+    "datasets>=5.2.0",
+    "matplotlib>=3.11.2",
+    "scipy>=1.17.1",
+    "wandb>=0.32.0",
+]
+
+[tool.uv]
+default-groups = ["dev", "experiments"]
 
 [tool.ruff]
 line-length = 80
@@ -52,5 +61,5 @@ python-version = "3.11"
 extra-paths = ["tests"]
 
 [tool.pytest.ini_options]
-pythonpath = ["tests"]
+pythonpath = [".", "tests"]
 markers = ["gpu: needs a CUDA GPU and downloads model weights"]

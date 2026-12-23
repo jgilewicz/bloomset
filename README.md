@@ -132,6 +132,11 @@ Measured on an H100 at 512 px, CIFAR-10 subset (3 classes, 20 images each), defa
 - On CUDA, transformer blocks are compiled with `torch.compile` for training only, generation runs eager
 - Model weights are downloaded from Hugging Face on first use
 
+## Experiments
+
+- Beans benchmark (ResNet-18, 5-fold CV, original vs classic augmentation vs synthetic): [experiments/beans](https://github.com/jgilewicz/bloomset/tree/main/experiments/beans)
+- Not part of the PyPI package: `uv run python -m experiments.beans.data --out beans_subset`, then `.run --data beans_subset --variant sana-sprint-0.6b --fold 0 --out results/`, then `.summarize --results results/`
+
 ## Development
 
 ```bash
