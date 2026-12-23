@@ -37,3 +37,38 @@ jobs:
             | uv pip install -r -
           uv pip install -e . --no-deps
       - run: just check
+      - name: Upload coverage to Coveralls
+        if: matrix.python-version == '3.13' && github.ref_type == 'branch'
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+        with:
+          github-token: ${{ github.token }}
+          file: coverage.lcov
+
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv build
+      - name: Check wheel size (< 5 MB)
+        run: |
+          whl=(dist/*.whl)
+          if [ "${#whl[@]}" -ne 1 ] || [ ! -f "${whl[0]}" ]; then
+            echo "expected 1 wheel, found ${#whl[@]}" >&2
+            exit 1
+          fi
+          size=$(stat -c%s "${whl[0]}")
+          echo "${whl[0]}: ${size} bytes"
+          if [ "$size" -ge 5000000 ]; then
+            echo "wheel size ${size} bytes >= 5 MB" >&2
+            exit 1
+          fi
+      - name: Install wheel and check import
+        run: |
+          uv venv "$RUNNER_TEMP/wheel-venv"
+          uv pip install --python "$RUNNER_TEMP/wheel-venv/bin/python" dist/*.whl
+          "$RUNNER_TEMP/wheel-venv/bin/python" -c "import bloomset; print(bloomset.__version__)"

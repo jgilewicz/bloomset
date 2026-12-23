@@ -10,6 +10,7 @@
     <a href="https://pypi.org/project/bloomset/"><img src="https://img.shields.io/pypi/v/bloomset" alt="PyPI version"></a>
     <a href="https://pypi.org/project/bloomset/"><img src="https://img.shields.io/pypi/pyversions/bloomset" alt="Python versions"></a>
     <a href="https://github.com/jgilewicz/bloomset/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jgilewicz/bloomset/ci.yml?branch=main&label=ci" alt="CI status"></a>
+    <a href="https://coveralls.io/github/jgilewicz/bloomset?branch=main"><img src="https://coveralls.io/repos/github/jgilewicz/bloomset/badge.svg?branch=main" alt="Coverage status"></a>
     <a href="https://github.com/jgilewicz/bloomset/blob/main/LICENSE"><img src="https://img.shields.io/pypi/l/bloomset" alt="License: Apache-2.0"></a>
     <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
     <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/badge/uv-261230?logo=uv&logoColor=de5fe9" alt="uv"></a>
@@ -135,7 +136,7 @@ Measured on an H100 at 512 px, CIFAR-10 subset (3 classes, 20 images each), defa
 ```bash
 uv sync
 prek install
-just check                 # ruff check, ruff format --check, ty check, pytest (CPU)
+just check                 # ruff check, ruff format --check, ty check, pytest + coverage (CPU)
 uv run pytest -q -m gpu    # CUDA GPU tests, downloads weights
 just build                 # sdist + wheel
 ```
