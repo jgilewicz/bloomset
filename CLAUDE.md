@@ -18,7 +18,9 @@
   - each subpackage `__init__.py` re-exports its public names
 - `assets/`: README logos (`logo.svg`, `logo-dark.svg`) and sample output grid (`flowers_samples.png`)
 - `examples/cifar10.py`: minimal CIFAR-10 usage example, `sana-sprint-0.6b`, picks cuda/mps/cpu (not run by `just check`)
-- `tests/`: mirrors the package 1:1 (`tests/models/`, ...), `tests/fakes.py` `FakeModel` (CPU `IBaseModel`, importable as `fakes`), `test_sana_sprint_gpu.py` and `test_bloomset_gpu.py` are `@pytest.mark.gpu` (skipped without CUDA)
+- `experiments/beans/`: Beans benchmark (ResNet-18, 5-fold CV, arms original / classic aug / synthetic, paired t-test), a package outside `src/`, not in the wheel, deps in the `experiments` group (a uv default group, so `just check` and CI install it)
+  - `constants.py`, `data.py` `BeansSubset` (seeded 100 images per class -> ImageFolder), `folds.py` `Folds` (stratified, seeded) + `ClassSubset`, `classifier.py` `Classifier` (one loop for every arm) + `Transforms`, `run.py` `BeansRun(data, out, settings).run(variant, fold)` -> `<variant>-fold<k>.json` (skipped if it exists, wandb project `bloomset-beans`, respects `WANDB_MODE`), `summarize.py` `Summary` -> `results.md`, `results.json`, `results.png`
+- `tests/`: mirrors the package 1:1 (`tests/models/`, `tests/experiments/beans/`, ...), `tests/fakes.py` `FakeModel` (CPU `IBaseModel`, importable as `fakes`), `test_sana_sprint_gpu.py` and `test_bloomset_gpu.py` are `@pytest.mark.gpu` (skipped without CUDA)
 - `.github/workflows/`: `ci.yml` (PR + main), `release.yml` (tag `v*`, name registered on PyPI)
 
 ## Commands
@@ -27,6 +29,7 @@
 - `just check`: ruff check, ruff format --check, ty check, pytest -q (GPU tests skip)
 - `uv run pytest -q -m gpu`: GPU tests, downloads weights
 - `just build`: `uv build`
+- `uv run python -m experiments.beans.data --out beans_subset`, then `... .run --data beans_subset --variant sana-sprint-0.6b --fold 0 --out results/` (per variant and fold 0..4), then `... .summarize --results results/`
 - `prek run --all-files`: hooks
 - `zizmor .github/workflows/`: workflow lint
 
