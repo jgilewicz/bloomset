@@ -52,6 +52,7 @@ image, label = ds[0]
 - Pass `synthetic_transform` to `augment()` to transform generated images separately from real ones
 - Use `ds.is_synthetic(idx)` or `ds.synthetic_subset()` to inspect or filter generated samples
 - Full CIFAR-10 script: [examples/cifar10.py](https://github.com/jgilewicz/bloomset/blob/main/examples/cifar10.py)
+- Beans demo script (both variants): [examples/beans.py](https://github.com/jgilewicz/bloomset/blob/main/examples/beans.py)
 
 ## How it works
 
