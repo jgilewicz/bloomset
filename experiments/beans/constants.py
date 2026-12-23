@@ -18,9 +18,10 @@ COMPARISONS = (
     ("synthetic", "classic"),
     ("classic_synthetic", "classic"),
 )
+# chosen by a samples-only sweep on fold-0 train (KID), not by test accuracy
 FINETUNE_STEPS: dict[str, int] = {
-    "sana-0.6b": 300,
-    "sana-1.6b": 300,
+    "sana-0.6b": 2400,
+    "sana-1.6b": 2400,
 }
 LORA_RANK = 2
 LORA_ALPHA = 2
