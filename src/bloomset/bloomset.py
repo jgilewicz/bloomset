@@ -12,7 +12,7 @@ from bloomset.config import (
     FinetuneConfig,
     GenerateConfig,
 )
-from bloomset.constants import DEFAULT_STEPS
+from bloomset.constants import DEFAULT_MODEL, DEFAULT_STEPS
 from bloomset.data import prepare_training_set
 from bloomset.dataset import AugmentedDataset
 from bloomset.finetune import Trainer
@@ -65,7 +65,7 @@ class Bloomset:
 
     def __init__(
         self,
-        model: str = "sana-sprint-1.6b",
+        model: str = DEFAULT_MODEL,
         output_dir: Path = Path("bloomset_output"),
         device: str = "cuda",
         **overrides: Any,
@@ -79,8 +79,8 @@ class Bloomset:
         self._model: IBaseModel | None = None
 
     def fit(self, dataset: Path | Dataset[Any]) -> None:
-        model = load_model(self.model, self.device)
         prepare_training_set(dataset, self.store, self.config.data)
+        model = load_model(self.model, self.device)
         Trainer(model, self.store, self.config.finetune).train()
         self.config.save(self.store.config_path)
         self._model = model

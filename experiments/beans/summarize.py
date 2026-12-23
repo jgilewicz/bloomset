@@ -9,9 +9,7 @@ import numpy as np
 from matplotlib.figure import Figure
 from scipy import stats
 
-from experiments.beans.constants import ALPHA, ARMS
-
-COMPARISONS = ("original", "classic")
+from experiments.beans.constants import ALPHA, ARMS, COMPARISONS
 
 
 class Summary:

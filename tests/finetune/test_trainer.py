@@ -82,7 +82,9 @@ def test_non_empty_adapter_dir_is_rejected(store: LocalStore) -> None:
         Trainer(FakeModel(), store, FinetuneConfig(steps=1)).train()
 
 
-@pytest.mark.parametrize("field", ["steps", "batch_size", "resolution"])
+@pytest.mark.parametrize(
+    "field", ["rank", "alpha", "steps", "batch_size", "resolution"]
+)
 def test_invalid_config_is_rejected_before_touching_model(
     store: LocalStore, field: str
 ) -> None:

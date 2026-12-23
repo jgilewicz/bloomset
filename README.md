@@ -155,4 +155,4 @@ just build                 # sdist + wheel
 |---|---|---|
 | SANA-Sprint 1.6B | Apache-2.0 | [Sana_Sprint_1.6B_1024px_diffusers](https://huggingface.co/Efficient-Large-Model/Sana_Sprint_1.6B_1024px_diffusers) |
 | SANA-Sprint 0.6B | Apache-2.0 | [Sana_Sprint_0.6B_1024px_diffusers](https://huggingface.co/Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers) |
-| Gemma text encoder | Gemma Terms of Use | [gemma-2-2b-it](https://huggingface.co/google/gemma-2-2b-it) |
+| Gemma text encoder | Gemma Terms of Use (use restrictions apply) | [Gemma Terms of Use](https://ai.google.dev/gemma/terms), [gemma-2-2b-it](https://huggingface.co/google/gemma-2-2b-it) |

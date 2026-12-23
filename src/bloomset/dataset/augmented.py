@@ -75,26 +75,25 @@ def _read_rows(path: Path, *, required: bool) -> list[dict[str, Any]]:
             raise ValueError(
                 f"{path}:{line_no}: invalid JSON ({exc.msg})"
             ) from exc
-        if not isinstance(row, dict):
-            raise ValueError(f"{path}:{line_no}: expected a JSON object")
-        for key in METADATA_REQUIRED_FIELDS:
-            if key not in row:
-                raise ValueError(f"{path}:{line_no}: missing {key!r}")
-        if not isinstance(row["file_name"], str) or not row["file_name"]:
-            raise ValueError(
-                f"{path}:{line_no}: 'file_name' must be a non-empty string"
-            )
-        label = row["label"]
-        if isinstance(label, bool) or not isinstance(label, int):
-            raise ValueError(f"{path}:{line_no}: 'label' must be an int")
-        if not isinstance(row["class_name"], str) or not row["class_name"]:
-            raise ValueError(
-                f"{path}:{line_no}: 'class_name' must be a non-empty string"
-            )
+        _check_row(row, f"{path}:{line_no}")
         rows.append(row)
     if required and not rows:
         raise ValueError(f"training metadata {path} is empty, {hint}")
     return rows
+
+
+def _check_row(row: Any, where: str) -> None:
+    if not isinstance(row, dict):
+        raise ValueError(f"{where}: expected a JSON object")
+    for key in METADATA_REQUIRED_FIELDS:
+        if key not in row:
+            raise ValueError(f"{where}: missing {key!r}")
+    for key in ("file_name", "class_name"):
+        if not isinstance(row[key], str) or not row[key]:
+            raise ValueError(f"{where}: {key!r} must be a non-empty string")
+    label = row["label"]
+    if isinstance(label, bool) or not isinstance(label, int):
+        raise ValueError(f"{where}: 'label' must be an int")
 
 
 def _resolve_classes(rows: list[dict[str, Any]]) -> list[str]:

@@ -7,7 +7,7 @@
 
 - `src/bloomset/`: package, `__init__.py` exports `Bloomset`, `AugmentedDataset`, `__version__`
   - `bloomset.py`: `Bloomset(model, output_dir, device, **overrides)` facade (`fit`, `augment`, `run`)
-  - `constants.py`: all module-level constants (HF org, `VARIANTS`, `DEFAULT_STEPS`, `LORA_TARGETS`, `SUPPORTED_DEVICES`, `ADAPTER_NAME`, store/adapter file names), nothing else defines them
+  - `constants.py`: all module-level constants (HF org, `DEFAULT_MODEL`, `VARIANTS`, `DEFAULT_STEPS`, `LORA_TARGETS`, `SUPPORTED_DEVICES`, `ADAPTER_NAME`, store dir and file names), nothing else defines them
   - `config/`: `schema.py` stdlib dataclasses (`FinetuneConfig`, `DataConfig`, `GenerateConfig`) + JSON, unknown keys raise `ValueError`
   - `data/`: `prepare.py` `prepare_training_set` (folder or Dataset -> `train/` PNG + `metadata.jsonl`)
   - `dataset/`: `augmented.py` `AugmentedDataset` (lazy real + synthetic `torch.utils.data.Dataset`)

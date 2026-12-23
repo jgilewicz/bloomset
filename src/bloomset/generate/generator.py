@@ -40,7 +40,7 @@ class SampleGenerator:
                 for start in range(0, per_class, config.batch_size):
                     count = min(config.batch_size, per_class - start)
                     rows = self._generate_batch(
-                        label, class_name, text, start, count, batch_index
+                        label, (class_name, text), start, count, batch_index
                     )
                     for row in rows:
                         meta.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -51,13 +51,13 @@ class SampleGenerator:
     def _generate_batch(
         self,
         label: int,
-        class_name: str,
-        text: str,
+        prompt: tuple[str, str],
         start: int,
         count: int,
         batch_index: int,
     ) -> list[dict[str, Any]]:
         config = self.config
+        class_name, text = prompt
         seed = config.seed + batch_index
         images = self.model.generate(
             [text] * count,

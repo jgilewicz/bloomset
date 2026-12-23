@@ -72,3 +72,4 @@ jobs:
           uv venv "$RUNNER_TEMP/wheel-venv"
           uv pip install --python "$RUNNER_TEMP/wheel-venv/bin/python" dist/*.whl
           "$RUNNER_TEMP/wheel-venv/bin/python" -c "import bloomset; print(bloomset.__version__)"
+          uv pip check --python "$RUNNER_TEMP/wheel-venv/bin/python"

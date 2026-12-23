@@ -95,10 +95,11 @@ class SanaSprintModel:
 
     def restore(self) -> None:
         self._place(transformer=self.device, encoders=self.device)
-        # generation at num_steps=2 never repays a recompile, and nn.Module
-        # has no public way to undo compile()
-        for block in self.pipe.transformer.transformer_blocks:
-            block._compiled_call_impl = None
+        if self.device.type == "cuda":
+            # generation at num_steps=2 never repays a recompile, and
+            # nn.Module has no public way to undo compile()
+            for block in self.pipe.transformer.transformer_blocks:
+                block._compiled_call_impl = None
 
     def _place(
         self, *, transformer: torch.device, encoders: torch.device
@@ -164,7 +165,10 @@ class SanaSprintModel:
         pipe = self.pipe
         transformer = pipe.transformer
         saved, metadata = pipe.lora_state_dict(
-            str(path), return_lora_metadata=True
+            str(path),
+            return_lora_metadata=True,
+            use_safetensors=True,
+            local_files_only=True,
         )
         pipe.load_lora_into_transformer(
             saved,

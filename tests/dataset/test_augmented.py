@@ -141,6 +141,7 @@ def test_non_dense_labels(store: LocalStore) -> None:
         '{"file_name": "x.png", "label": 0}',
         '{"file_name": "x.png", "label": true, "class_name": "rose"}',
         '{"file_name": "", "label": 0, "class_name": "rose"}',
+        '{"file_name": "x.png", "label": 0, "class_name": ""}',
     ],
 )
 def test_malformed_metadata_row(store: LocalStore, bad_line: str) -> None:

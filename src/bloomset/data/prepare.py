@@ -30,6 +30,7 @@ def prepare_training_set(
         ImageFolder(source) if isinstance(source, Path) else source
     )
     classes = _resolve_classes(dataset, class_names)
+    _check_class_names(classes)
     _check_caption_keys(config.captions, classes)
     if not isinstance(dataset, Sized):
         raise TypeError(
@@ -84,6 +85,15 @@ def _resolve_classes(
         "cannot determine class names: dataset has no .classes attribute "
         "and class_names was not provided"
     )
+
+
+def _check_class_names(classes: list[str]) -> None:
+    bad = [c for c in classes if "/" in c or "\\" in c or ".." in c]
+    if bad:
+        raise ValueError(
+            f"class name(s) {bad} contain '/', '\\' or '..' and would "
+            "be written outside the training directory, rename the classes"
+        )
 
 
 def _check_caption_keys(captions: dict[str, str], classes: list[str]) -> None:
