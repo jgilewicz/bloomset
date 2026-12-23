@@ -154,10 +154,7 @@ def test_reproducible_metadata_same_seed(
             .samples_metadata_path.read_text(encoding="utf-8")
             .splitlines()
         )
-        return [
-            {k: v for k, v in json.loads(line).items() if k != "adapter"}
-            for line in lines
-        ]
+        return [json.loads(line) for line in lines]
 
     first = _run("run_a", seed=7)
     second = _run("run_b", seed=7)

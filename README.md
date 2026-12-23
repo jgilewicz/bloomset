@@ -19,7 +19,7 @@
 ## What it does
 
 - Fine-tunes a LoRA adapter on a SANA-Sprint diffusion transformer (`1.6B` or `0.6B`) using your small labeled image dataset
-- Generates `per_class` synthetic PNGs per class with JSONL metadata (seed, prompt, model, adapter path, sampling settings)
+- Generates `per_class` synthetic PNGs per class with JSONL metadata (seed, prompt, model, adapter name, sampling settings)
 - Returns an `AugmentedDataset` (`torch.utils.data.Dataset`) that lazily loads real and synthetic images together
 
 ## Install

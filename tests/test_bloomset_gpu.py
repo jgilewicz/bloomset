@@ -62,10 +62,7 @@ def test_reproducible_metadata(tmp_path: Path) -> None:
             .samples_metadata_path.read_text(encoding="utf-8")
             .splitlines()
         )
-        return [
-            {k: v for k, v in json.loads(line).items() if k != "adapter"}
-            for line in lines
-        ]
+        return [json.loads(line) for line in lines]
 
     try:
         first = _run("run_a")
