@@ -121,6 +121,12 @@ def test_generate_after_staging_and_restore(model: SanaModel) -> None:
     assert pipe.vae.device.type == "cpu"
     assert pipe.text_encoder.device.type == "cpu"
     model.restore()
+    assert pipe.vae.device.type == "cuda"
+    assert pipe.text_encoder.device.type == "cuda"
+    assert all(
+        block._compiled_call_impl is None
+        for block in pipe.transformer.transformer_blocks
+    )
     (image,) = model.generate(
         ["a rose"], seed=0, resolution=512, num_steps=20, guidance_scale=4.5
     )

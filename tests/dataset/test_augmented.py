@@ -52,7 +52,7 @@ def store(tmp_path: Path) -> LocalStore:
                 "batch_index": 0,
                 "model": "sana-0.6b",
                 "adapter": "adapter",
-                "num_steps": 2,
+                "num_steps": 20,
                 "guidance_scale": 4.5,
                 "resolution": 4,
                 "synthetic": True,

@@ -125,14 +125,16 @@ class SanaModel:
         noise = torch.randn_like(latents)
         # diffusers train_dreambooth_lora_sana.py default: uniform sigma,
         # no loss weighting
-        sigma = torch.rand(latents.shape[0], device=self.device)
+        steps = pipe.scheduler.config.num_train_timesteps
+        sigma = (
+            torch.randint(
+                1, steps + 1, (latents.shape[0],), device=latents.device
+            )
+            / steps
+        )
         s = sigma.view(-1, 1, 1, 1)
         noisy = (1 - s) * latents + s * noise
-        timestep = (
-            sigma
-            * pipe.scheduler.config.num_train_timesteps
-            * pipe.transformer.config.timestep_scale
-        )
+        timestep = sigma * steps * pipe.transformer.config.timestep_scale
         pred = pipe.transformer(
             noisy.to(pipe.transformer.dtype),
             encoder_hidden_states=embeds,
