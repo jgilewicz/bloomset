@@ -20,7 +20,7 @@
 ## What it does
 
 - Fine-tunes a LoRA adapter on a SANA-Sprint diffusion transformer (`1.6B` or `0.6B`) using your small labeled image dataset
-- Generates `per_class` synthetic PNGs per class with JSONL metadata (seed, prompt, model, adapter path, sampling settings)
+- Generates `per_class` synthetic PNGs per class with JSONL metadata (seed, prompt, model, adapter name, sampling settings)
 - Returns an `AugmentedDataset` (`torch.utils.data.Dataset`) that lazily loads real and synthetic images together
 
 ## Install
@@ -53,6 +53,7 @@ image, label = ds[0]
 - Pass `synthetic_transform` to `augment()` to transform generated images separately from real ones
 - Use `ds.is_synthetic(idx)` or `ds.synthetic_subset()` to inspect or filter generated samples
 - Full CIFAR-10 script: [examples/cifar10.py](https://github.com/jgilewicz/bloomset/blob/main/examples/cifar10.py)
+- Beans demo script (both variants): [examples/beans.py](https://github.com/jgilewicz/bloomset/blob/main/examples/beans.py)
 
 ## How it works
 
