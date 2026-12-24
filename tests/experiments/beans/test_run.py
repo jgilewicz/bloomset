@@ -28,7 +28,9 @@ def loads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setenv("WANDB_MODE", "disabled")
     calls: list[str] = []
 
-    def _fake_load(name: str, device: str = "cuda") -> FakeModel:
+    def _fake_load(
+        name: str, device: str = "cuda", reporter: object = None
+    ) -> FakeModel:
         calls.append(name)
         return FakeModel()
 

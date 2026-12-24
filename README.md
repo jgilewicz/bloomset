@@ -74,15 +74,51 @@ flowchart LR
 - After `fit()` alone, a new `Bloomset(model=..., output_dir=...)` without overrides can call `augment()`
 - Existing non-empty `train/`, `adapter/`, or `samples/` directories raise `ValueError` (no resume)
 
+## What you see while it runs
+
+- One progress display from bloomset, Hugging Face / Diffusers / Transformers bars and info logs are off while `fit()`, `augment()` or `run()` work (your logging settings are restored after, errors still show). The one `TRITON_DEFAULT_FP_FUSION is unset` warning from `torch.compile` on CUDA is hidden the same way, all other warnings stay
+- First-time weight downloads show as a `download weights` step
+- On a TTY: spinners and live bars with loss, it/s and ETA
+- In logs (SLURM, CI, pipes): plain lines, about ten per bar
+
+```text
+prepare training set ...
+✓ prepare training set: 6 images, 2 classes (0.0s)
+load model: sana-0.6b on cpu ...
+✓ load model: sana-0.6b on cpu (0.0s)
+encode cache ...
+✓ encode cache: 6 images, 2 captions (0.0s)
+finetune 2/20 loss 0.0905
+...
+finetune 20/20 loss 0.0860
+✓ finetune: 20 steps (0.0s)
+generate 4/8 class rose
+generate 8/8 class tulip
+✓ generate: 8 images (0.0s)
+summary
+  prepare training set  0.0s
+  load model            0.0s
+  encode cache          0.0s
+  finetune              0.0s
+  generate              0.0s
+  total                 0.0s
+  adapter               out/adapter
+  samples               out/samples
+```
+
+- On CUDA the summary adds `peak vram`
+- Pass `console=rich.console.Console(...)` to `Bloomset` to redirect or silence the display
+
 ## Configuration
 
-Constructor arguments on `Bloomset(model, output_dir, device, **overrides)`:
+Constructor arguments on `Bloomset(model, output_dir, device, console, **overrides)`:
 
 | Argument | Default | Notes |
 |---|---|---|
 | `model` | `"sana-0.6b"` | `"sana-0.6b"` or `"sana-1.6b"` |
 | `output_dir` | `Path("bloomset_output")` | Artifact root (`config.json`, `train/`, `adapter/`, `samples/`) |
 | `device` | `"cuda"` | `"cuda"`, `"mps"`, or `"cpu"` |
+| `console` | `None` | `rich.console.Console` the progress display writes to (default: stdout) |
 
 Keyword overrides map directly to the dataclasses in [src/bloomset/config/schema.py](https://github.com/jgilewicz/bloomset/blob/main/src/bloomset/config/schema.py). Unknown names raise `ValueError`.
 

@@ -1,9 +1,15 @@
+import io
 import json
 from pathlib import Path
+from typing import Any
 
+import diffusers.utils.logging as diffusers_logging
+import huggingface_hub.utils as hub_utils
 import pytest
+import transformers.utils.logging as transformers_logging
 from fakes import FakeModel
 from PIL import Image
+from rich.console import Console
 
 from bloomset import AugmentedDataset, Bloomset
 from bloomset.store import LocalStore
@@ -24,7 +30,9 @@ def _patch_load(
 ) -> list[FakeModel]:
     models: list[FakeModel] = []
 
-    def _fake_load(name: str, device: str = "cuda") -> FakeModel:
+    def _fake_load(
+        name: str, device: str = "cuda", reporter: object = None
+    ) -> FakeModel:
         calls.append((name, device))
         model = FakeModel()
         models.append(model)
@@ -166,3 +174,81 @@ def test_reproducible_metadata_same_seed(
     other = _run("run_c", seed=99)
     assert first and first == second
     assert [r["seed"] for r in first] != [r["seed"] for r in other]
+
+
+def _captured() -> tuple[Console, io.StringIO]:
+    buffer = io.StringIO()
+    return Console(file=buffer, force_terminal=False, width=100), buffer
+
+
+def test_run_shows_stages_in_order_and_summarizes_paths(
+    src_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _patch_load(monkeypatch, [])
+    console, buffer = _captured()
+    out = tmp_path / "out"
+    Bloomset("sana-0.6b", out, "cpu", console, steps=4, resolution=16).run(
+        src_dir, per_class=3
+    )
+    text = buffer.getvalue()
+    stages = [
+        "✓ prepare training set: 4 images, 2 classes",
+        "✓ encode cache: 4 images, 2 captions",
+        "finetune 4/4 loss",
+        "✓ finetune: 4 steps",
+        "generate 6/6 class tulip",
+        "✓ generate: 6 images",
+        "summary",
+    ]
+    positions = [text.index(stage) for stage in stages]
+    assert positions == sorted(positions)
+    summary = text.split("summary\n")[1]
+    assert str(out / "adapter") in summary and str(out / "samples") in summary
+    assert text.count("summary\n") == 1
+
+
+def test_fit_summary_lists_only_its_own_stages(
+    src_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _patch_load(monkeypatch, [])
+    console, buffer = _captured()
+    bs = Bloomset(
+        "sana-0.6b", tmp_path / "out", "cpu", console, steps=1, resolution=16
+    )
+    bs.fit(src_dir)
+    bs.augment(per_class=1)
+    first, second = buffer.getvalue().split("summary\n")[1:]
+    assert "finetune" in first and "generate" not in first.split("adapter")[0]
+    assert "finetune" not in second and "generate" in second
+
+
+@pytest.mark.usefixtures("loud_hf")
+@pytest.mark.parametrize("fails", [False, True])
+def test_hf_state_is_restored_after_fit(
+    src_dir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fails: bool,
+) -> None:
+    seen: list[int] = []
+
+    def _load(name: str, device: str = "cuda", reporter: object = None) -> Any:
+        seen.append(diffusers_logging.get_verbosity())
+        if fails:
+            raise RuntimeError("weights unavailable")
+        return FakeModel()
+
+    monkeypatch.setattr("bloomset.bloomset.load_model", _load)
+    console, _ = _captured()
+    bs = Bloomset(
+        "sana-0.6b", tmp_path / "out", "cpu", console, steps=1, resolution=16
+    )
+    if fails:
+        with pytest.raises(RuntimeError, match="weights unavailable"):
+            bs.fit(src_dir)
+    else:
+        bs.fit(src_dir)
+    assert seen == [diffusers_logging.ERROR]
+    assert diffusers_logging.get_verbosity() == diffusers_logging.INFO
+    assert transformers_logging.get_verbosity() == transformers_logging.INFO
+    assert not hub_utils.are_progress_bars_disabled()

@@ -1,9 +1,12 @@
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from dataclasses import fields
 from pathlib import Path
 from typing import Any, ClassVar
 
 from PIL import Image
+from rich.console import Console
 from torch.utils.data import Dataset
 
 from bloomset.config import (
@@ -12,12 +15,14 @@ from bloomset.config import (
     FinetuneConfig,
     GenerateConfig,
 )
-from bloomset.constants import DEFAULT_MODEL, DEFAULT_STEPS
+from bloomset.constants import DEFAULT_MODEL, DEFAULT_STEPS, STAGE_PREPARE
 from bloomset.data import prepare_training_set
 from bloomset.dataset import AugmentedDataset
 from bloomset.finetune import Trainer
 from bloomset.generate import SampleGenerator
 from bloomset.models import IBaseModel, load_model
+from bloomset.models.quiet import quiet_hf
+from bloomset.progress import Reporter
 from bloomset.store import LocalStore
 
 
@@ -68,22 +73,46 @@ class Bloomset:
         model: str = DEFAULT_MODEL,
         output_dir: Path = Path("bloomset_output"),
         device: str = "cuda",
+        console: Console | None = None,
         **overrides: Any,
     ) -> None:
         self.model = model
         self.output_dir = Path(output_dir)
         self.device = device
         self.store = LocalStore(self.output_dir)
+        self.reporter = Reporter(console)
         self._overrides = dict(overrides)
         self.config = self._build_config(model, overrides)
         self._model: IBaseModel | None = None
 
-    def fit(self, dataset: Path | Dataset[Any]) -> None:
-        prepare_training_set(dataset, self.store, self.config.data)
-        model = load_model(self.model, self.device)
-        Trainer(model, self.store, self.config.finetune).train()
+    @contextmanager
+    def _session(self) -> Generator[None, None, None]:
+        # stale timings from a failed call must not leak into the next summary
+        with quiet_hf():
+            try:
+                yield
+            finally:
+                self.reporter.reset()
+
+    def _prepare(self, dataset: Path | Dataset[Any]) -> None:
+        with self.reporter.stage(STAGE_PREPARE) as stage:
+            prepare_training_set(dataset, self.store, self.config.data)
+            lines = self.store.train_metadata_path.read_text(encoding="utf-8")
+            rows = [json.loads(line) for line in lines.splitlines()]
+            classes = {row["label"] for row in rows}
+            stage.detail = f"{len(rows)} images, {len(classes)} classes"
+
+    def _fit(self, dataset: Path | Dataset[Any]) -> None:
+        self._prepare(dataset)
+        model = load_model(self.model, self.device, self.reporter)
+        Trainer(model, self.store, self.config.finetune, self.reporter).train()
         self.config.save(self.store.config_path)
         self._model = model
+
+    def fit(self, dataset: Path | Dataset[Any]) -> None:
+        with self._session():
+            self._fit(dataset)
+            self.reporter.summary({"adapter": self.store.adapter_dir})
 
     def augment(
         self,
@@ -91,6 +120,16 @@ class Bloomset:
         transform: Callable[[Image.Image], Any] | None = None,
         synthetic_transform: Callable[[Image.Image], Any] | None = None,
     ) -> AugmentedDataset:
+        with self._session():
+            self._augment(per_class)
+            self.reporter.summary({"samples": self.store.samples_dir})
+        return AugmentedDataset(
+            self.store,
+            transform=transform,
+            synthetic_transform=synthetic_transform,
+        )
+
+    def _augment(self, per_class: int) -> None:
         if self._model is None:
             if not self.store.config_path.is_file():
                 raise ValueError(
@@ -114,7 +153,7 @@ class Bloomset:
                     f"{loaded.model!r}"
                 )
             self.config = loaded
-            model = load_model(self.config.model, self.device)
+            model = load_model(self.config.model, self.device, self.reporter)
             model.load_adapter(self.store.adapter_dir)
             self._model = model
         SampleGenerator(
@@ -122,15 +161,19 @@ class Bloomset:
             self.store,
             self.config.generate,
             self.config.model,
+            self.reporter,
         ).generate(per_class)
-        return AugmentedDataset(
-            self.store,
-            transform=transform,
-            synthetic_transform=synthetic_transform,
-        )
 
     def run(
         self, dataset: Path | Dataset[Any], per_class: int
     ) -> AugmentedDataset:
-        self.fit(dataset)
-        return self.augment(per_class)
+        with self._session():
+            self._fit(dataset)
+            self._augment(per_class)
+            self.reporter.summary(
+                {
+                    "adapter": self.store.adapter_dir,
+                    "samples": self.store.samples_dir,
+                }
+            )
+        return AugmentedDataset(self.store)
