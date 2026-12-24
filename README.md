@@ -62,7 +62,7 @@ uv run python examples/beans.py
 ```
 
 - From the repo root, builds `beans_subset` if missing, fine-tunes `sana-0.6b`, generates 10 images per class
-- Writes 30 images to `out/demo/samples/` and `out/demo/grid.png` (3 rows, one per class, 10 columns)
+- Writes to a new `out/demo/<YYYYmmdd-HHMMSS>/` per run (reruns never clash): 30 images in `samples/` and `grid.png` (3 rows, one per class, 10 columns)
 - About 4 min on an H100
 
 ## How it works

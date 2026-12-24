@@ -1,5 +1,6 @@
 import sys
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 
 import torch
@@ -23,7 +24,8 @@ def main() -> None:
         BeansSubset(data).write()
     mps = torch.backends.mps.is_available()
     device = "cuda" if torch.cuda.is_available() else "mps" if mps else "cpu"
-    bs = Bloomset("sana-0.6b", Path("out/demo"), device, captions=CAPTIONS)
+    out = Path("out/demo") / datetime.now().strftime("%Y%m%d-%H%M%S")
+    bs = Bloomset("sana-0.6b", out, device, captions=CAPTIONS)
     bs.fit(data)
     dataset = bs.augment(per_class=PER_CLASS)
 
@@ -39,8 +41,8 @@ def main() -> None:
         )
         for col, image in enumerate(images):
             grid.paste(image, (LABEL_W + col * THUMB, label * THUMB))
-    grid.save("out/demo/grid.png")
-    print("out/demo/grid.png")
+    grid.save(out / "grid.png")
+    print(out / "grid.png")
 
 
 if __name__ == "__main__":
