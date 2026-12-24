@@ -1,5 +1,6 @@
 import inspect
 from collections.abc import Iterator
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from peft import (
     set_peft_model_state_dict,
 )
 from PIL import Image
+from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from bloomset.constants import ADAPTER_NAME, LORA_TARGETS
 from bloomset.models.utils import resolve_device
@@ -148,13 +150,22 @@ class SanaModel:
         s = sigma.view(-1, 1, 1, 1)
         noisy = (1 - s) * latents + s * noise
         timestep = sigma * steps * pipe.transformer.config.timestep_scale
-        pred = pipe.transformer(
-            noisy.to(pipe.transformer.dtype),
-            encoder_hidden_states=embeds,
-            encoder_attention_mask=mask,
-            timestep=timestep,
-            return_dict=False,
-        )[0]
+        # the fused MPS SDPA backward overflows to inf in the masked
+        # cross-attention. autograd records the math ops, so only the
+        # forward needs the backend
+        backend = (
+            sdpa_kernel(SDPBackend.MATH)
+            if self.device.type == "mps"
+            else nullcontext()
+        )
+        with backend:
+            pred = pipe.transformer(
+                noisy.to(pipe.transformer.dtype),
+                encoder_hidden_states=embeds,
+                encoder_attention_mask=mask,
+                timestep=timestep,
+                return_dict=False,
+            )[0]
         return F.mse_loss(pred.float(), noise - latents)
 
     def save_adapter(self, path: Path) -> None:
