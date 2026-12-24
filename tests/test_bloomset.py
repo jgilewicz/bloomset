@@ -222,6 +222,7 @@ def test_fit_summary_lists_only_its_own_stages(
     assert "finetune" not in second and "generate" in second
 
 
+@pytest.mark.usefixtures("loud_hf")
 @pytest.mark.parametrize("fails", [False, True])
 def test_hf_state_is_restored_after_fit(
     src_dir: Path,
@@ -229,9 +230,6 @@ def test_hf_state_is_restored_after_fit(
     monkeypatch: pytest.MonkeyPatch,
     fails: bool,
 ) -> None:
-    diffusers_logging.set_verbosity_info()
-    transformers_logging.set_verbosity_warning()
-    hub_utils.enable_progress_bars()
     seen: list[int] = []
 
     def _load(name: str, device: str = "cuda", reporter: object = None) -> Any:
@@ -252,5 +250,5 @@ def test_hf_state_is_restored_after_fit(
         bs.fit(src_dir)
     assert seen == [diffusers_logging.ERROR]
     assert diffusers_logging.get_verbosity() == diffusers_logging.INFO
-    assert transformers_logging.get_verbosity() == transformers_logging.WARNING
+    assert transformers_logging.get_verbosity() == transformers_logging.INFO
     assert not hub_utils.are_progress_bars_disabled()

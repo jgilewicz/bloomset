@@ -3,6 +3,7 @@ from contextlib import ExitStack, contextmanager
 
 import diffusers.utils.logging as diffusers_logging
 import huggingface_hub.utils as hub_utils
+import huggingface_hub.utils.logging as hub_logging
 import transformers.utils.logging as transformers_logging
 
 
@@ -22,5 +23,7 @@ def quiet_hf() -> Generator[None, None, None]:
                 stack.callback(logging.enable_progress_bar)
             logging.set_verbosity_error()
             logging.disable_progress_bar()
+        stack.callback(hub_logging.set_verbosity, hub_logging.get_verbosity())
+        hub_logging.set_verbosity_error()
         hub_utils.disable_progress_bars()
         yield

@@ -1,3 +1,4 @@
+import math
 import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
@@ -79,16 +80,18 @@ class Reporter:
             transient=True,
             disable=not interactive,
         )
-        every = max(1, total // NON_TTY_LINES_PER_BAR)
+        every = max(1, math.ceil(total / NON_TTY_LINES_PER_BAR))
+        completed = 0
         with progress:
             task = progress.add_task(name, total=total, info="")
 
             def advance(info: str, n: int = 1) -> None:
+                nonlocal completed
                 progress.update(task, advance=n, info=info)
-                done = int(progress.tasks[task].completed)
-                crossed = done // every > (done - n) // every
-                if not interactive and (crossed or done == total):
-                    self._line(f"{name} {done}/{total} {info}")
+                completed += n
+                crossed = completed // every > (completed - n) // every
+                if not interactive and (crossed or completed == total):
+                    self._line(f"{name} {completed}/{total} {info}")
 
             yield advance
         self._finish(stage, time.perf_counter() - start)

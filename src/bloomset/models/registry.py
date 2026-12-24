@@ -15,8 +15,9 @@ def load_model(
     resolve_device(device)
     reporter = reporter or Reporter()
     hf_id = VARIANTS[name]
-    if not SanaModel.is_cached(hf_id):
+    folder = SanaModel.cached_folder(hf_id)
+    if folder is None:
         with reporter.stage(STAGE_DOWNLOAD, hf_id):
-            SanaModel.download(hf_id)
+            folder = SanaModel.download(hf_id)
     with reporter.stage(STAGE_LOAD, f"{name} on {device}"):
-        return SanaModel(hf_id, device)
+        return SanaModel(folder, device)

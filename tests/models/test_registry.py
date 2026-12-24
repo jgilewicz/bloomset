@@ -27,22 +27,46 @@ def test_unavailable_device_raises_with_hint() -> None:
         load_model("sana-0.6b")
 
 
-def test_load_model_downloads_uncached_weights_as_its_own_stage(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _fake_sana(
+    monkeypatch: pytest.MonkeyPatch, cached: str | None
+) -> list[str]:
     events: list[str] = []
-    monkeypatch.setattr(SanaModel, "is_cached", staticmethod(lambda _: False))
     monkeypatch.setattr(
-        SanaModel, "download", staticmethod(lambda _: events.append("download"))
+        SanaModel, "cached_folder", staticmethod(lambda _: cached)
     )
+
+    def _download(hf_id: str) -> str:
+        events.append("download")
+        return "/fresh"
+
+    monkeypatch.setattr(SanaModel, "download", staticmethod(_download))
     monkeypatch.setattr(
         SanaModel,
         "__init__",
-        lambda self, hf_id, device: events.append("init"),
+        lambda self, source, device: events.append(f"init {source}"),
     )
+    return events
+
+
+def _load_captured() -> str:
     buffer = io.StringIO()
-    reporter = Reporter(Console(file=buffer, force_terminal=False))
-    load_model("sana-0.6b", "cpu", reporter)
-    assert events == ["download", "init"]
-    out = buffer.getvalue()
+    load_model("sana-0.6b", "cpu", Reporter(Console(file=buffer)))
+    return buffer.getvalue()
+
+
+def test_load_model_downloads_uncached_weights_as_its_own_stage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events = _fake_sana(monkeypatch, None)
+    out = _load_captured()
+    assert events == ["download", "init /fresh"]
     assert out.index("download weights") < out.index("load model")
+
+
+def test_load_model_loads_cached_weights_from_the_local_folder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events = _fake_sana(monkeypatch, "/cache/snap")
+    out = _load_captured()
+    assert events == ["init /cache/snap"]
+    assert "download weights" not in out

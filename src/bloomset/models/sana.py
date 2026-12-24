@@ -6,7 +6,7 @@ from typing import Any
 import torch
 import torch.nn.functional as F
 from diffusers import SanaPipeline
-from huggingface_hub import try_to_load_from_cache
+from huggingface_hub.errors import LocalEntryNotFoundError
 from peft import (
     LoraConfig,
     get_peft_model_state_dict,
@@ -19,10 +19,10 @@ from bloomset.models.utils import resolve_device
 
 
 class SanaModel:
-    def __init__(self, hf_id: str, device: str = "cuda") -> None:
+    def __init__(self, source: str, device: str = "cuda") -> None:
         self.device = resolve_device(device)
         self.pipe = SanaPipeline.from_pretrained(
-            hf_id, dtype=torch.bfloat16
+            source, dtype=torch.bfloat16
         ).to(self.device)
         self.pipe.set_progress_bar_config(disable=True)
         for module in (
@@ -33,15 +33,15 @@ class SanaModel:
             module.requires_grad_(False)
 
     @staticmethod
-    def is_cached(hf_id: str) -> bool:
-        # approximation: a partial download still counts as cached and is
-        # then finished silently inside from_pretrained
-        cached = try_to_load_from_cache(hf_id, "model_index.json")
-        return isinstance(cached, str)
+    def cached_folder(hf_id: str) -> str | None:
+        try:
+            return str(SanaPipeline.download(hf_id, local_files_only=True))
+        except LocalEntryNotFoundError:
+            return None
 
     @staticmethod
-    def download(hf_id: str) -> None:
-        SanaPipeline.download(hf_id)
+    def download(hf_id: str) -> str:
+        return str(SanaPipeline.download(hf_id))
 
     @staticmethod
     def _pipeline_default(name: str) -> Any:
