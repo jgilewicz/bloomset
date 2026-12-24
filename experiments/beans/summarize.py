@@ -81,11 +81,11 @@ class Summary:
             },
             "ttests": {},
         }
-        for other in COMPARISONS:
-            test = stats.ttest_rel(scores["synthetic"], scores[other])
+        for arm, baseline in COMPARISONS:
+            test = stats.ttest_rel(scores[arm], scores[baseline])
             t_stat = Summary._finite(test.statistic)
             p_value = Summary._finite(test.pvalue)
-            summary["ttests"][other] = {
+            summary["ttests"][f"{arm}_vs_{baseline}"] = {
                 "t": t_stat,
                 "p": p_value,
                 "significant": p_value is not None and p_value < ALPHA,
@@ -97,14 +97,20 @@ class Summary:
         return float(value) if math.isfinite(value) else None
 
     def _markdown(self) -> str:
+        headers = [
+            "variant",
+            "folds",
+            *ARMS,
+            *(f"p ({a} vs {b})" for a, b in COMPARISONS),
+        ]
         rows = [
-            "| variant | folds | original | classic | synthetic "
-            "| p (syn vs orig) | p (syn vs classic) |",
-            "|---|---|---|---|---|---|---|",
+            "| " + " | ".join(headers) + " |",
+            "|" + "---|" * len(headers),
         ]
         for variant, data in self.variants.items():
             cells = [self._format_arm(data["arms"][arm]) for arm in ARMS] + [
-                self._format_p(data["ttests"][o]) for o in COMPARISONS
+                self._format_p(data["ttests"][f"{a}_vs_{b}"])
+                for a, b in COMPARISONS
             ]
             rows.append(
                 f"| {variant} | {data['n_folds']} | " + " | ".join(cells) + " |"
@@ -136,7 +142,10 @@ class Summary:
             positions = [x + i * width for x in range(len(self.variants))]
             axes.bar(positions, means, width, yerr=errors, label=arm, capsize=3)
         axes.set_xticks(
-            [x + width for x in range(len(self.variants))],
+            [
+                x + (len(ARMS) - 1) * width / 2
+                for x in range(len(self.variants))
+            ],
             list(self.variants),
         )
         axes.set_ylabel("test accuracy")
