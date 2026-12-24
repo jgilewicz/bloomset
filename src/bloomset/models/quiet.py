@@ -1,3 +1,5 @@
+import re
+import warnings
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 
@@ -6,10 +8,18 @@ import huggingface_hub.utils as hub_utils
 import huggingface_hub.utils.logging as hub_logging
 import transformers.utils.logging as transformers_logging
 
+from bloomset.constants import TRITON_FUSION_WARNING
+
 
 @contextmanager
 def quiet_hf() -> Generator[None, None, None]:
     with ExitStack() as stack:
+        stack.enter_context(warnings.catch_warnings())
+        warnings.filterwarnings(
+            "ignore",
+            message=re.escape(TRITON_FUSION_WARNING),
+            category=UserWarning,
+        )
         # registered first so it restores last: transformers' bar switch also
         # flips the hub's global flag
         stack.callback(

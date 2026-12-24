@@ -1,3 +1,5 @@
+import warnings
+
 import diffusers.utils.logging as diffusers_logging
 import huggingface_hub.utils as hub_utils
 import huggingface_hub.utils.logging as hub_logging
@@ -57,3 +59,19 @@ def test_quiet_hf_keeps_bars_the_caller_had_disabled() -> None:
     with quiet_hf():
         pass
     assert hub_utils.are_progress_bars_disabled()
+
+
+def _warn(message: str) -> None:
+    warnings.warn(message, UserWarning, stacklevel=2)
+
+
+def test_quiet_hf_hides_only_the_triton_fusion_warning() -> None:
+    triton = "TRITON_DEFAULT_FP_FUSION is unset, set it"
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        with quiet_hf():
+            _warn(triton)
+            _warn("something else")
+        assert [str(w.message) for w in seen] == ["something else"]
+        _warn(triton)
+        assert len(seen) == 2

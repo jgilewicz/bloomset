@@ -76,7 +76,7 @@ flowchart LR
 
 ## What you see while it runs
 
-- One progress display from bloomset, Hugging Face / Diffusers / Transformers bars and info logs are off while `fit()`, `augment()` or `run()` work (your logging settings are restored after, errors still show)
+- One progress display from bloomset, Hugging Face / Diffusers / Transformers bars and info logs are off while `fit()`, `augment()` or `run()` work (your logging settings are restored after, errors still show). The one `TRITON_DEFAULT_FP_FUSION is unset` warning from `torch.compile` on CUDA is hidden the same way, all other warnings stay
 - First-time weight downloads show as a `download weights` step
 - On a TTY: spinners and live bars with loss, it/s and ETA
 - In logs (SLURM, CI, pipes): plain lines, about ten per bar
