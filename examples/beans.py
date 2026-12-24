@@ -1,49 +1,29 @@
-import sys
-from collections import defaultdict
-from datetime import datetime
+import time
 from pathlib import Path
 
-import torch
-from PIL import Image, ImageDraw
+from torchvision.transforms.functional import to_tensor
+from torchvision.utils import save_image
 
 from bloomset import Bloomset
 
-PER_CLASS = 10
-THUMB = 160
-LABEL_W = 140
+bs = Bloomset(
+    model="sana-0.6b",  # or "sana-1.6b"
+    output_dir=Path("out") / time.strftime("%Y%m%d-%H%M%S"),  # new dir per run
+    device="cuda",  # "cuda", "mps" or "cpu"
+    steps=2400,  # LoRA fine-tuning steps
+    rank=16,  # LoRA rank
+    num_steps=10,  # generation steps
+    guidance_scale=4.5,  # classifier-free guidance
+    captions={  # one training caption per class folder
+        "angular_leaf_spot": "a photo of a bean leaf with angular leaf spot",
+        "bean_rust": "a photo of a bean leaf with bean rust",
+        "healthy": "a photo of a healthy green bean leaf",
+    },
+)
+dataset = bs.run(Path("beans_subset"), per_class=10)
 
-
-def main() -> None:
-    data = Path(sys.argv[1] if len(sys.argv) > 1 else "beans_subset")
-    # scripts put examples/ on sys.path, not the repo root
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from experiments.beans.constants import CAPTIONS
-    from experiments.beans.data import BeansSubset
-
-    if not data.exists():
-        BeansSubset(data).write()
-    mps = torch.backends.mps.is_available()
-    device = "cuda" if torch.cuda.is_available() else "mps" if mps else "cpu"
-    out = Path("out/demo") / datetime.now().strftime("%Y%m%d-%H%M%S")
-    bs = Bloomset("sana-0.6b", out, device, captions=CAPTIONS)
-    bs.fit(data)
-    dataset = bs.augment(per_class=PER_CLASS)
-
-    rows: dict[int, list[Image.Image]] = defaultdict(list)
-    for image, label in dataset.synthetic_subset():
-        rows[label].append(image.resize((THUMB, THUMB)))
-    size = (LABEL_W + PER_CLASS * THUMB, len(rows) * THUMB)
-    grid = Image.new("RGB", size, "white")
-    draw = ImageDraw.Draw(grid)
-    for label, images in rows.items():
-        draw.text(
-            (8, label * THUMB + THUMB // 2), dataset.classes[label], "black"
-        )
-        for col, image in enumerate(images):
-            grid.paste(image, (LABEL_W + col * THUMB, label * THUMB))
-    grid.save(out / "grid.png")
-    print(out / "grid.png")
-
-
-if __name__ == "__main__":
-    main()
+synthetic = dataset.synthetic_subset()
+grid = bs.output_dir / "samples.png"
+save_image([to_tensor(image) for image, _ in synthetic], grid, nrow=10)
+print(f"{len(dataset) - len(synthetic)} real, {len(synthetic)} synthetic")
+print(f"samples: {bs.output_dir / 'samples'}\ngrid: {grid}")

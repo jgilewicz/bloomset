@@ -58,12 +58,14 @@ image, label = ds[0]
 ## Demo
 
 ```bash
+uv run python -m experiments.beans.data --out beans_subset
 uv run python examples/beans.py
 ```
 
-- From the repo root, builds `beans_subset` if missing, fine-tunes `sana-0.6b`, generates 10 images per class
-- Writes to a new `out/demo/<YYYYmmdd-HHMMSS>/` per run (reruns never clash): 30 images in `samples/` and `grid.png` (3 rows, one per class, 10 columns)
+- Fine-tunes `sana-0.6b` on 300 Beans images, generates 10 images per class
+- Writes 30 images to `out/<YYYYmmdd-HHMMSS>/samples/` and a grid to `out/<YYYYmmdd-HHMMSS>/samples.png` (new directory per run)
 - About 4 min on an H100
+- Change the arguments at the top of the script (model, steps, rank, generation steps, ...)
 
 ## How it works
 
