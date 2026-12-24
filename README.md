@@ -53,7 +53,19 @@ image, label = ds[0]
 - Pass `synthetic_transform` to `augment()` to transform generated images separately from real ones
 - Use `ds.is_synthetic(idx)` or `ds.synthetic_subset()` to inspect or filter generated samples
 - Full CIFAR-10 script: [examples/cifar10.py](https://github.com/jgilewicz/bloomset/blob/main/examples/cifar10.py)
-- Beans demo script (both variants): [examples/beans.py](https://github.com/jgilewicz/bloomset/blob/main/examples/beans.py)
+- Beans demo script (10 images per class, one grid): [examples/beans.py](https://github.com/jgilewicz/bloomset/blob/main/examples/beans.py)
+
+## Demo
+
+```bash
+uv run python -m experiments.beans.data --out beans_subset
+uv run python examples/beans.py
+```
+
+- Fine-tunes `sana-0.6b` on 300 Beans images, generates 10 images per class
+- Writes 30 images to `out/<YYYYmmdd-HHMMSS>/samples/` and a grid to `out/<YYYYmmdd-HHMMSS>/samples.png` (new directory per run)
+- About 4 min on an H100
+- Change the arguments at the top of the script (model, steps, rank, generation steps, ...)
 
 ## How it works
 
