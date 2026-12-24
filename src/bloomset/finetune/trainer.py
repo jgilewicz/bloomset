@@ -14,6 +14,7 @@ from bloomset.constants import (
     CACHE_GPU_MAX_BYTES,
     FINETUNE_CONFIG_NAME,
     LOSS_SMOOTHING,
+    MAX_GRAD_NORM,
     STAGE_ENCODE,
     STAGE_FINETUNE,
 )
@@ -66,7 +67,9 @@ class Trainer:
             if on_cuda:
                 torch.cuda.reset_peak_memory_stats(device)
             adapter_dir.mkdir(parents=True, exist_ok=True)
-            loop_peak = self._run_loop(cache, optimizer, device, cache_peak)
+            loop_peak = self._run_loop(
+                cache, params, optimizer, device, cache_peak
+            )
             if cache_peak is not None and loop_peak is not None:
                 self.reporter.peak_vram_gb = max(cache_peak, loop_peak)
         finally:
@@ -122,6 +125,7 @@ class Trainer:
     def _run_loop(
         self,
         cache: TrainingCache,
+        params: list[torch.nn.Parameter],
         optimizer: torch.optim.Optimizer,
         device: torch.device,
         cache_peak: float | None,
@@ -143,12 +147,16 @@ class Trainer:
                 ).tolist()
                 loss = self.model.training_loss(*cache.batch(picks))
                 loss.backward()
+                grad_norm = torch.nn.utils.clip_grad_norm_(
+                    params, MAX_GRAD_NORM
+                )
                 optimizer.step()
                 optimizer.zero_grad()
 
                 record: dict[str, Any] = {
                     "step": step,
                     "loss": float(loss.item()),
+                    "grad_norm": float(grad_norm.item()),
                     "time_s": self._now(device) - start,
                 }
                 if cache_peak is not None and step == config.steps - 1:
