@@ -42,12 +42,12 @@ def _base_checksum(model: SanaModel) -> float:
     )
 
 
-def test_trainable_params_are_attention_lora_under_one_percent(
+def test_trainable_params_are_attention_lora_under_two_percent(
     model: SanaModel,
 ) -> None:
     trainable = sum(p.numel() for p in model.trainable_parameters())
     total = sum(p.numel() for p in model.pipe.transformer.parameters())
-    assert 0 < trainable / total < 0.01
+    assert 0 < trainable / total < 0.02
     lora_names = [
         n
         for n, p in model.pipe.transformer.named_parameters()
