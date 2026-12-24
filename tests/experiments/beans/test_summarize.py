@@ -36,10 +36,10 @@ def _write_runs(
 
 
 def test_summary_computes_means_and_paired_ttests(tmp_path: Path) -> None:
-    _write_runs(tmp_path, "sana-sprint-0.6b")
+    _write_runs(tmp_path, "sana-0.6b")
     Summary(tmp_path).write()
     data = json.loads((tmp_path / "results.json").read_text())
-    variant = data["sana-sprint-0.6b"]
+    variant = data["sana-0.6b"]
     assert set(variant["arms"]) == set(ARMS)
     assert variant["arms"]["synthetic"]["mean"] == pytest.approx(0.81)
     assert variant["arms"]["classic_synthetic"]["mean"] == pytest.approx(0.85)
@@ -51,13 +51,13 @@ def test_summary_computes_means_and_paired_ttests(tmp_path: Path) -> None:
     exp_cs = stats.ttest_rel(CLASSIC_SYNTHETIC, CLASSIC).pvalue
     assert ttests["classic_synthetic_vs_classic"]["p"] == pytest.approx(exp_cs)
     md = (tmp_path / "results.md").read_text()
-    assert "sana-sprint-0.6b" in md and "classic_synthetic" in md
+    assert "sana-0.6b" in md and "classic_synthetic" in md
     assert (tmp_path / "results.png").stat().st_size > 0
 
 
 def test_summary_marks_identical_arms_as_undefined(tmp_path: Path) -> None:
-    _write_runs(tmp_path, "sana-sprint-1.6b", same=True)
-    variant = Summary(tmp_path).variants["sana-sprint-1.6b"]
+    _write_runs(tmp_path, "sana-1.6b", same=True)
+    variant = Summary(tmp_path).variants["sana-1.6b"]
     assert variant["ttests"]["synthetic_vs_original"]["p"] is None
     assert not variant["ttests"]["synthetic_vs_original"]["significant"]
 
@@ -68,8 +68,8 @@ def test_summary_rejects_empty_results_dir(tmp_path: Path) -> None:
 
 
 def test_summary_rejects_missing_fold(tmp_path: Path) -> None:
-    _write_runs(tmp_path, "sana-sprint-0.6b")
-    (tmp_path / "sana-sprint-0.6b-fold3.json").unlink()
+    _write_runs(tmp_path, "sana-0.6b")
+    (tmp_path / "sana-0.6b-fold3.json").unlink()
     with pytest.raises(ValueError, match="expected"):
         Summary(tmp_path)
 
@@ -77,10 +77,10 @@ def test_summary_rejects_missing_fold(tmp_path: Path) -> None:
 def test_summary_ignores_stray_files_but_rejects_mixed_configs(
     tmp_path: Path,
 ) -> None:
-    _write_runs(tmp_path, "sana-sprint-0.6b")
-    stale = tmp_path / "sana-sprint-0.6b-fold0.json"
-    (tmp_path / "sana-sprint-0.6b-fold0-old.json").write_text(stale.read_text())
-    assert Summary(tmp_path).variants["sana-sprint-0.6b"]["n_folds"] == 5
+    _write_runs(tmp_path, "sana-0.6b")
+    stale = tmp_path / "sana-0.6b-fold0.json"
+    (tmp_path / "sana-0.6b-fold0-old.json").write_text(stale.read_text())
+    assert Summary(tmp_path).variants["sana-0.6b"]["n_folds"] == 5
     run = json.loads(stale.read_text())
     run["config"]["seed"] = 1
     stale.write_text(json.dumps(run))

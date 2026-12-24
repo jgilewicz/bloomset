@@ -3,12 +3,12 @@ import sys
 
 import pytest
 
-from bloomset.models import SanaSprintModel
+from bloomset.models import SanaModel
 
 
 def test_invalid_device_string_lists_valid_devices() -> None:
     with pytest.raises(ValueError, match="cpu"):
-        SanaSprintModel("unused", device="tpu")
+        SanaModel("unused", device="tpu")
 
 
 def test_import_does_not_touch_network() -> None:

@@ -1,5 +1,5 @@
 from bloomset.models.base import IBaseModel
 from bloomset.models.registry import load_model
-from bloomset.models.sana_sprint import SanaSprintModel
+from bloomset.models.sana import SanaModel
 
-__all__ = ["IBaseModel", "SanaSprintModel", "load_model"]
+__all__ = ["IBaseModel", "SanaModel", "load_model"]

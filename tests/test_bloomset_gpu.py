@@ -49,7 +49,7 @@ def test_reproducible_metadata(tmp_path: Path) -> None:
     def _run(name: str) -> list[dict[str, object]]:
         out = tmp_path / name
         bs = Bloomset(
-            "sana-sprint-0.6b",
+            "sana-0.6b",
             out,
             "cuda",
             steps=2,

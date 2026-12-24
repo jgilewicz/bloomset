@@ -8,12 +8,13 @@ from fakes import FakeModel
 from PIL import Image
 from torchvision.datasets import ImageFolder
 
+from bloomset.config import FinetuneConfig
 from experiments.beans.classifier import Classifier, StepCallback, Transforms
-from experiments.beans.constants import ARMS, CAPTIONS, LORA_ALPHA, LORA_RANK
+from experiments.beans.constants import ARMS, CAPTIONS
 from experiments.beans.folds import Folds
 from experiments.beans.run import BeansRun, RunSettings
 
-VARIANT = "sana-sprint-0.6b"
+VARIANT = "sana-0.6b"
 SETTINGS = RunSettings(
     device="cpu",
     steps=2,
@@ -47,8 +48,14 @@ def test_run_writes_json_with_all_arms_and_skips_when_present(
     assert result["config"]["n_train"] == 24 and result["config"]["n_test"] == 6
     assert result["config"]["steps"] == 2
     assert result["config"]["bloomset"]["data"]["captions"] == CAPTIONS
-    assert result["config"]["bloomset"]["finetune"]["rank"] == LORA_RANK
-    assert result["config"]["bloomset"]["finetune"]["alpha"] == LORA_ALPHA
+    assert (
+        result["config"]["bloomset"]["finetune"]["rank"]
+        == FinetuneConfig().rank
+    )
+    assert (
+        result["config"]["bloomset"]["finetune"]["alpha"]
+        == FinetuneConfig().alpha
+    )
     assert result["peak_vram_gb"] is None
     runner.run(VARIANT, fold=1)
     assert loads == [VARIANT]

@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 import torch
-from diffusers import SanaSprintPipeline
+from diffusers import SanaPipeline
 from safetensors.torch import load_file
 
 from bloomset.config import FinetuneConfig
 from bloomset.constants import VARIANTS
-from bloomset.models import SanaSprintModel
+from bloomset.models import SanaModel
 
 pytestmark = [
     pytest.mark.gpu,
@@ -25,8 +25,8 @@ def hf_id(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture(scope="module")
-def model(hf_id: str) -> Iterator[SanaSprintModel]:
-    model = SanaSprintModel(hf_id)
+def model(hf_id: str) -> Iterator[SanaModel]:
+    model = SanaModel(hf_id)
     defaults = FinetuneConfig()
     model.add_lora(defaults.rank, defaults.alpha)
     yield model
@@ -34,7 +34,7 @@ def model(hf_id: str) -> Iterator[SanaSprintModel]:
     torch.cuda.empty_cache()
 
 
-def _base_checksum(model: SanaSprintModel) -> float:
+def _base_checksum(model: SanaModel) -> float:
     return sum(
         p.double().abs().sum().item()
         for n, p in model.pipe.transformer.named_parameters()
@@ -42,12 +42,12 @@ def _base_checksum(model: SanaSprintModel) -> float:
     )
 
 
-def test_trainable_params_are_attention_lora_under_one_percent(
-    model: SanaSprintModel,
+def test_trainable_params_are_attention_lora_under_two_percent(
+    model: SanaModel,
 ) -> None:
     trainable = sum(p.numel() for p in model.trainable_parameters())
     total = sum(p.numel() for p in model.pipe.transformer.parameters())
-    assert 0 < trainable / total < 0.01
+    assert 0 < trainable / total < 0.02
     lora_names = [
         n
         for n, p in model.pipe.transformer.named_parameters()
@@ -61,7 +61,7 @@ def test_trainable_params_are_attention_lora_under_one_percent(
     assert not any(p.requires_grad for m in frozen for p in m.parameters())
 
 
-def test_train_step_updates_only_lora(model: SanaSprintModel) -> None:
+def test_train_step_updates_only_lora(model: SanaModel) -> None:
     before = _base_checksum(model)
     lora_before = [p.detach().clone() for p in model.trainable_parameters()]
     optimizer = torch.optim.AdamW(model.trainable_parameters(), lr=1e-3)
@@ -79,7 +79,7 @@ def test_train_step_updates_only_lora(model: SanaSprintModel) -> None:
 
 
 def test_adapter_roundtrip_in_new_instance(
-    model: SanaSprintModel, hf_id: str, tmp_path: Path
+    model: SanaModel, hf_id: str, tmp_path: Path
 ) -> None:
     params = list(model.trainable_parameters())
     backup = [p.detach().clone() for p in params]
@@ -90,7 +90,7 @@ def test_adapter_roundtrip_in_new_instance(
     with torch.no_grad():
         for p, saved_p in zip(params, backup, strict=True):
             p.copy_(saved_p)
-    fresh = SanaSprintModel(hf_id)
+    fresh = SanaModel(hf_id)
     fresh.load_adapter(tmp_path / "a")
     fresh.save_adapter(tmp_path / "b")
     saved = load_file(tmp_path / "a" / WEIGHTS)
@@ -98,19 +98,19 @@ def test_adapter_roundtrip_in_new_instance(
     assert saved.keys() == loaded.keys()
     assert all(torch.equal(saved[k], loaded[k]) for k in saved)
     # the saved file must also load in plain Diffusers
-    plain = SanaSprintPipeline.from_pretrained(hf_id, dtype=torch.bfloat16)
+    plain = SanaPipeline.from_pretrained(hf_id, dtype=torch.bfloat16)
     plain.load_lora_weights(tmp_path / "a")
     assert plain.transformer.peft_config
 
 
-def test_generate_one_image(model: SanaSprintModel) -> None:
+def test_generate_one_image(model: SanaModel) -> None:
     (image,) = model.generate(
-        ["a rose"], seed=0, resolution=512, num_steps=4, guidance_scale=4.5
+        ["a rose"], seed=0, resolution=512, num_steps=20, guidance_scale=4.5
     )
     assert image.size == (512, 512)
 
 
-def test_generate_after_staging_and_restore(model: SanaSprintModel) -> None:
+def test_generate_after_staging_and_restore(model: SanaModel) -> None:
     pipe = model.pipe
     model.prepare_encoding()
     assert pipe.transformer.device.type == "cpu"
@@ -121,7 +121,13 @@ def test_generate_after_staging_and_restore(model: SanaSprintModel) -> None:
     assert pipe.vae.device.type == "cpu"
     assert pipe.text_encoder.device.type == "cpu"
     model.restore()
+    assert pipe.vae.device.type == "cuda"
+    assert pipe.text_encoder.device.type == "cuda"
+    assert all(
+        block._compiled_call_impl is None
+        for block in pipe.transformer.transformer_blocks
+    )
     (image,) = model.generate(
-        ["a rose"], seed=0, resolution=512, num_steps=4, guidance_scale=4.5
+        ["a rose"], seed=0, resolution=512, num_steps=20, guidance_scale=4.5
     )
     assert image.size == (512, 512)

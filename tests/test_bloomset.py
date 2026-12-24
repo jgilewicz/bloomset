@@ -41,9 +41,7 @@ def test_fit_writes_artifacts_and_augment_reuses_model(
     _patch_load(monkeypatch, calls)
     out = tmp_path / "out"
     store = LocalStore(out)
-    bs = Bloomset(
-        "sana-sprint-0.6b", out, "cpu", steps=2, num_steps=3, resolution=16
-    )
+    bs = Bloomset("sana-0.6b", out, "cpu", steps=2, num_steps=3, resolution=16)
     bs.fit(src_dir)
     assert store.config_path.is_file() and store.adapter_dir.is_dir()
     assert (
@@ -52,7 +50,7 @@ def test_fit_writes_artifacts_and_augment_reuses_model(
     ds = bs.augment(per_class=3)
     assert isinstance(ds, AugmentedDataset)
     assert len(ds) == 10 and len(ds.synthetic_subset()) == 6
-    assert calls == [("sana-sprint-0.6b", "cpu")]
+    assert calls == [("sana-0.6b", "cpu")]
 
 
 def test_augment_in_fresh_instance_and_run(
@@ -61,17 +59,15 @@ def test_augment_in_fresh_instance_and_run(
     calls: list[tuple[str, str]] = []
     models = _patch_load(monkeypatch, calls)
     out = tmp_path / "out"
-    Bloomset("sana-sprint-0.6b", out, "cpu", steps=2, resolution=16).fit(
-        src_dir
-    )
-    ds = Bloomset("sana-sprint-0.6b", out, "cpu").augment(per_class=2)
+    Bloomset("sana-0.6b", out, "cpu", steps=2, resolution=16).fit(src_dir)
+    ds = Bloomset("sana-0.6b", out, "cpu").augment(per_class=2)
     assert len(ds) == 8 and len(ds.synthetic_subset()) == 4
-    assert calls == [("sana-sprint-0.6b", "cpu")] * 2
+    assert calls == [("sana-0.6b", "cpu")] * 2
     assert models[1].loaded is not None
     with pytest.raises(ValueError, match="overrides"):
-        Bloomset("sana-sprint-0.6b", out, "cpu", num_steps=4).augment(1)
+        Bloomset("sana-0.6b", out, "cpu", num_steps=4).augment(1)
     with pytest.raises(ValueError, match="model"):
-        Bloomset("sana-sprint-1.6b", out, "cpu").augment(1)
+        Bloomset("sana-1.6b", out, "cpu").augment(1)
     out2 = tmp_path / "out2"
     ds2 = Bloomset(output_dir=out2, device="cpu", steps=1, resolution=16).run(
         src_dir, per_class=1
@@ -88,7 +84,7 @@ def test_fit_rejects_bad_data_before_loading_weights(
     (out / "train").mkdir(parents=True)
     (out / "train" / "keep.txt").write_text("x", encoding="utf-8")
     with pytest.raises(ValueError, match="not empty"):
-        Bloomset("sana-sprint-0.6b", out, "cpu").fit(src_dir)
+        Bloomset("sana-0.6b", out, "cpu").fit(src_dir)
     assert calls == []
 
 
@@ -109,12 +105,12 @@ def test_override_mapping_and_unknown_error(tmp_path: Path) -> None:
         assert (sec.resolution, sec.batch_size, sec.seed) == (256, 3, 7)
     with pytest.raises(ValueError, match="bogus_option"):
         Bloomset(bogus_option=1)
-    for model, steps in (("sana-sprint-0.6b", 75), ("sana-sprint-1.6b", 150)):
+    for model, steps in (("sana-0.6b", 2400), ("sana-1.6b", 2400)):
         assert Bloomset(model, device="cpu").config.finetune.steps == steps
 
 
 def test_steps_override_beats_variant_default() -> None:
-    bs = Bloomset("sana-sprint-1.6b", device="cpu", steps=10)
+    bs = Bloomset("sana-1.6b", device="cpu", steps=10)
     assert bs.config.finetune.steps == 10
 
 
@@ -122,9 +118,7 @@ def test_augment_applies_transforms(
     src_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _patch_load(monkeypatch, [])
-    bs = Bloomset(
-        "sana-sprint-0.6b", tmp_path / "out", "cpu", steps=1, resolution=16
-    )
+    bs = Bloomset("sana-0.6b", tmp_path / "out", "cpu", steps=1, resolution=16)
     bs.fit(src_dir)
     ds = bs.augment(
         per_class=1,
@@ -140,9 +134,7 @@ def test_augment_before_fit_raises(tmp_path: Path, with_config: bool) -> None:
     out = tmp_path / "run"
     if with_config:
         out.mkdir()
-        (out / "config.json").write_text(
-            json.dumps({"model": "sana-sprint-0.6b"})
-        )
+        (out / "config.json").write_text(json.dumps({"model": "sana-0.6b"}))
     with pytest.raises(ValueError, match=r"fit\(\)"):
         Bloomset(output_dir=out, device="cpu").augment(2)
 
@@ -155,7 +147,7 @@ def test_reproducible_metadata_same_seed(
     def _run(name: str, seed: int) -> list[dict[str, object]]:
         out = tmp_path / name
         Bloomset(
-            "sana-sprint-0.6b",
+            "sana-0.6b",
             out,
             "cpu",
             steps=2,

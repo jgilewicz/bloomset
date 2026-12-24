@@ -5,7 +5,7 @@ from typing import Any
 
 import torch
 import torch.nn.functional as F
-from diffusers import SanaSprintPipeline
+from diffusers import SanaPipeline
 from peft import (
     LoraConfig,
     get_peft_model_state_dict,
@@ -17,10 +17,10 @@ from bloomset.constants import ADAPTER_NAME, LORA_TARGETS
 from bloomset.models.utils import resolve_device
 
 
-class SanaSprintModel:
+class SanaModel:
     def __init__(self, hf_id: str, device: str = "cuda") -> None:
         self.device = resolve_device(device)
-        self.pipe = SanaSprintPipeline.from_pretrained(
+        self.pipe = SanaPipeline.from_pretrained(
             hf_id, dtype=torch.bfloat16
         ).to(self.device)
         for module in (
@@ -32,7 +32,7 @@ class SanaSprintModel:
 
     @staticmethod
     def _pipeline_default(name: str) -> Any:
-        params = inspect.signature(SanaSprintPipeline.__call__).parameters
+        params = inspect.signature(SanaPipeline.__call__).parameters
         return params[name].default
 
     def _require_no_adapter(self) -> None:
@@ -73,8 +73,9 @@ class SanaSprintModel:
         self, prompts: list[str]
     ) -> tuple[torch.Tensor, torch.Tensor]:
         with torch.no_grad():
-            embeds, mask = self.pipe.encode_prompt(
+            embeds, mask, _, _ = self.pipe.encode_prompt(
                 prompts,
+                do_classifier_free_guidance=False,
                 device=self.device,
                 complex_human_instruction=self._pipeline_default(
                     "complex_human_instruction"
@@ -96,8 +97,8 @@ class SanaSprintModel:
     def restore(self) -> None:
         self._place(transformer=self.device, encoders=self.device)
         if self.device.type == "cuda":
-            # generation at num_steps=2 never repays a recompile, and
-            # nn.Module has no public way to undo compile()
+            # generation runs eager, and nn.Module has no public way to
+            # undo compile()
             for block in self.pipe.transformer.transformer_blocks:
                 block._compiled_call_impl = None
 
@@ -122,20 +123,23 @@ class SanaSprintModel:
             )
         pipe = self.pipe
         noise = torch.randn_like(latents)
-        # sigma doubles as the transformer's scm timestep: the pipeline's
-        # rescaled input latents / sqrt(s^2 + (1-s)^2) is this interpolation
-        sigma = torch.rand(latents.shape[0], device=self.device)
+        # diffusers train_dreambooth_lora_sana.py default: uniform sigma,
+        # no loss weighting
+        steps = pipe.scheduler.config.num_train_timesteps
+        sigma = (
+            torch.randint(
+                1, steps + 1, (latents.shape[0],), device=latents.device
+            )
+            / steps
+        )
         s = sigma.view(-1, 1, 1, 1)
         noisy = (1 - s) * latents + s * noise
-        guidance = torch.full_like(
-            sigma, self._pipeline_default("guidance_scale")
-        ) * float(pipe.transformer.config.guidance_embeds_scale)
+        timestep = sigma * steps * pipe.transformer.config.timestep_scale
         pred = pipe.transformer(
             noisy.to(pipe.transformer.dtype),
             encoder_hidden_states=embeds,
             encoder_attention_mask=mask,
-            guidance=guidance.to(embeds.dtype),
-            timestep=sigma,
+            timestep=timestep,
             return_dict=False,
         )[0]
         return F.mse_loss(pred.float(), noise - latents)
@@ -150,7 +154,7 @@ class SanaSprintModel:
             raise NotADirectoryError(
                 f"{path} is a file, pass a directory to save_adapter"
             )
-        SanaSprintPipeline.save_lora_weights(
+        SanaPipeline.save_lora_weights(
             path,
             transformer_lora_layers=get_peft_model_state_dict(
                 transformer, adapter_name=ADAPTER_NAME
@@ -204,11 +208,6 @@ class SanaSprintModel:
         return self.pipe(
             prompt=prompts,
             num_inference_steps=num_steps,
-            intermediate_timesteps=(
-                self._pipeline_default("intermediate_timesteps")
-                if num_steps == 2
-                else None
-            ),
             guidance_scale=guidance_scale,
             height=resolution,
             width=resolution,

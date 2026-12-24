@@ -24,10 +24,6 @@ from experiments.beans.classifier import (
 from experiments.beans.constants import (
     ARMS,
     CAPTIONS,
-    FINETUNE_STEPS,
-    GENERATE_STEPS,
-    LORA_ALPHA,
-    LORA_RANK,
     N_FOLDS,
     SEED,
     STEPS,
@@ -98,14 +94,7 @@ class BeansRun:
         work = self.out / "work" / f"{variant}-fold{fold}"
         # a crashed attempt leaves a non-empty train dir that fit() rejects
         shutil.rmtree(work, ignore_errors=True)
-        defaults: dict[str, Any] = {
-            "captions": dict(CAPTIONS),
-            "rank": LORA_RANK,
-            "alpha": LORA_ALPHA,
-            "num_steps": GENERATE_STEPS,
-        }
-        if variant in FINETUNE_STEPS:
-            defaults["steps"] = FINETUNE_STEPS[variant]
+        defaults: dict[str, Any] = {"captions": dict(CAPTIONS)}
         bloomset = Bloomset(
             model=variant,
             output_dir=work,
