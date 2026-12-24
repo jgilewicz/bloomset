@@ -15,9 +15,17 @@ bs = Bloomset(
     num_steps=10,  # generation steps
     guidance_scale=4.5,  # classifier-free guidance
     captions={  # one training caption per class folder
-        "angular_leaf_spot": "a photo of a bean leaf with angular leaf spot",
-        "bean_rust": "a photo of a bean leaf with bean rust",
-        "healthy": "a photo of a healthy green bean leaf",
+        "angular_leaf_spot": (
+            "a close-up photo of a bean plant leaf with angular leaf spot "
+            "disease, small brown angular lesions, in a field"
+        ),
+        "bean_rust": (
+            "a close-up photo of a bean plant leaf with bean rust disease, "
+            "small orange-brown rust pustules, in a field"
+        ),
+        "healthy": (
+            "a close-up photo of a healthy green bean plant leaf in a field"
+        ),
     },
 )
 dataset = bs.run(Path("beans_subset"), per_class=10)
@@ -26,4 +34,4 @@ synthetic = dataset.synthetic_subset()
 grid = bs.output_dir / "samples.png"
 save_image([to_tensor(image) for image, _ in synthetic], grid, nrow=10)
 print(f"{len(dataset) - len(synthetic)} real, {len(synthetic)} synthetic")
-print(f"samples: {bs.output_dir / 'samples'}\ngrid: {grid}")
+print(f"samples: {bs.store.samples_dir}\ngrid: {grid}")
