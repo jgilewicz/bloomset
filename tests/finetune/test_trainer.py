@@ -1,4 +1,5 @@
 import json
+import math
 from dataclasses import asdict
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from fakes import FakeModel
 from PIL import Image
 
 from bloomset.config import DataConfig, FinetuneConfig
-from bloomset.constants import FINETUNE_CONFIG_NAME
+from bloomset.constants import FINETUNE_CONFIG_NAME, MAX_GRAD_NORM
 from bloomset.data import prepare_training_set
 from bloomset.finetune import Trainer
 from bloomset.store import LocalStore
@@ -42,6 +43,7 @@ def test_finetune_writes_loss_log_adapter_and_config(store: LocalStore) -> None:
     assert [json.loads(line)["step"] for line in lines] == list(range(20))
     assert "peak_vram_gb" not in json.loads(lines[-1])
     assert all(json.loads(line)["time_s"] >= 0 for line in lines)
+    assert all(math.isfinite(json.loads(line)["grad_norm"]) for line in lines)
     assert model.moves == ["encoding", "training"] + ["step"] * 20 + ["restore"]
     saved = json.loads((adapter_dir / FINETUNE_CONFIG_NAME).read_text())
     assert saved == asdict(config)
@@ -196,3 +198,39 @@ def test_weights_are_restored_when_a_stage_fails(
     with pytest.raises(RuntimeError, match="boom"):
         Trainer(model, store, FinetuneConfig(steps=2, resolution=16)).train()
     assert model.moves == moves
+
+
+def test_gradients_are_clipped_and_pre_clip_norm_logged(
+    store: LocalStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class BigLossModel(FakeModel):
+        def training_loss(
+            self,
+            latents: torch.Tensor,
+            embeds: torch.Tensor,
+            mask: torch.Tensor,
+        ) -> torch.Tensor:
+            return super().training_loss(latents, embeds, mask) * 100.0
+
+    seen: list[float] = []
+    real_step = torch.optim.AdamW.step
+
+    def spy_step(self: torch.optim.AdamW) -> None:
+        grads = [
+            p.grad.detach().flatten()
+            for group in self.param_groups
+            for p in group["params"]
+            if p.grad is not None
+        ]
+        seen.append(float(torch.linalg.vector_norm(torch.cat(grads)).item()))
+        real_step(self)
+
+    monkeypatch.setattr(torch.optim.AdamW, "step", spy_step)
+    config = FinetuneConfig(steps=2, resolution=16)
+    Trainer(BigLossModel(), store, config).train()
+    rows = [
+        json.loads(line)
+        for line in store.loss_log_path.read_text(encoding="utf-8").splitlines()
+    ]
+    assert all(r["grad_norm"] > MAX_GRAD_NORM for r in rows)
+    assert all(norm == pytest.approx(MAX_GRAD_NORM, abs=1e-5) for norm in seen)

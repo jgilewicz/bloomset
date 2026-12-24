@@ -85,7 +85,7 @@ flowchart LR
 ```
 
 - **Prepare**: writes images from a class-per-folder directory or PyTorch `Dataset` (requires a `.classes` attribute) to `train/` with `metadata.jsonl`
-- **LoRA fine-tune**: trains attention LoRA weights (`to_q`, `to_k`, `to_v`, `to_out.0`) with flow-matching loss on cached VAE latents and prompt embeds (transformer sits on CPU while encoding, VAE and text encoder during the loop), and saves `pytorch_lora_weights.safetensors`, `losses.jsonl` (`loss` and `time_s` per step, plus `peak_vram_cache_gb` and `peak_vram_gb` on the last line on CUDA), and `finetune_config.json` to `adapter/`
+- **LoRA fine-tune**: trains attention LoRA weights (`to_q`, `to_k`, `to_v`, `to_out.0`) with flow-matching loss on cached VAE latents and prompt embeds (transformer sits on CPU while encoding, VAE and text encoder during the loop), clips gradients to max norm 1.0, and saves `pytorch_lora_weights.safetensors`, `losses.jsonl` (`loss`, pre-clip `grad_norm`, and `time_s` per step, plus `peak_vram_cache_gb` and `peak_vram_gb` on the last line on CUDA), and `finetune_config.json` to `adapter/`
 - **Generate**: samples `per_class` images per class into `samples/` with `metadata.jsonl` (batch seed = `seed + batch_index`)
 - **AugmentedDataset**: combines `train/` and `samples/` lazily using `LocalStore` under `output_dir`
 - `augment()` runs once per `output_dir`. Delete `samples/` to regenerate

@@ -11,6 +11,7 @@ DEFAULT_STEPS: dict[str, int] = {
 }
 SUPPORTED_DEVICES = ("cuda", "mps", "cpu")
 LORA_TARGETS = ["to_q", "to_k", "to_v", "to_out.0"]
+MAX_GRAD_NORM = 1.0
 ADAPTER_NAME = "default"
 CONFIG_NAME = "config.json"
 TRAIN_DIR_NAME = "train"
