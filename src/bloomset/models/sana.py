@@ -6,6 +6,7 @@ from typing import Any
 import torch
 import torch.nn.functional as F
 from diffusers import SanaPipeline
+from huggingface_hub import try_to_load_from_cache
 from peft import (
     LoraConfig,
     get_peft_model_state_dict,
@@ -23,12 +24,24 @@ class SanaModel:
         self.pipe = SanaPipeline.from_pretrained(
             hf_id, dtype=torch.bfloat16
         ).to(self.device)
+        self.pipe.set_progress_bar_config(disable=True)
         for module in (
             self.pipe.transformer,
             self.pipe.vae,
             self.pipe.text_encoder,
         ):
             module.requires_grad_(False)
+
+    @staticmethod
+    def is_cached(hf_id: str) -> bool:
+        # approximation: a partial download still counts as cached and is
+        # then finished silently inside from_pretrained
+        cached = try_to_load_from_cache(hf_id, "model_index.json")
+        return isinstance(cached, str)
+
+    @staticmethod
+    def download(hf_id: str) -> None:
+        SanaPipeline.download(hf_id)
 
     @staticmethod
     def _pipeline_default(name: str) -> Any:

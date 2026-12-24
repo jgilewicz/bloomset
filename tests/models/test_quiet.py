@@ -1,0 +1,58 @@
+import diffusers.utils.logging as diffusers_logging
+import huggingface_hub.utils as hub_utils
+import pytest
+import transformers.utils.logging as transformers_logging
+
+from bloomset.models.quiet import quiet_hf
+
+
+def _state() -> tuple[object, ...]:
+    return (
+        diffusers_logging.get_verbosity(),
+        diffusers_logging.is_progress_bar_enabled(),
+        transformers_logging.get_verbosity(),
+        transformers_logging.is_progress_bar_enabled(),
+        hub_utils.are_progress_bars_disabled(),
+    )
+
+
+@pytest.fixture
+def loud_hf() -> None:
+    diffusers_logging.set_verbosity_info()
+    diffusers_logging.enable_progress_bar()
+    transformers_logging.set_verbosity_warning()
+    transformers_logging.enable_progress_bar()
+    hub_utils.enable_progress_bars()
+
+
+@pytest.mark.usefixtures("loud_hf")
+def test_quiet_hf_silences_inside_and_restores_after() -> None:
+    before = _state()
+    with quiet_hf():
+        assert _state() == (
+            diffusers_logging.ERROR,
+            False,
+            transformers_logging.ERROR,
+            False,
+            True,
+        )
+    assert _state() == before
+
+
+@pytest.mark.usefixtures("loud_hf")
+def test_quiet_hf_restores_after_an_exception() -> None:
+    before = _state()
+    with pytest.raises(RuntimeError, match="boom"):
+        with quiet_hf():
+            raise RuntimeError("boom")
+    assert _state() == before
+
+
+def test_quiet_hf_keeps_bars_the_caller_had_disabled() -> None:
+    hub_utils.disable_progress_bars()
+    try:
+        with quiet_hf():
+            pass
+        assert hub_utils.are_progress_bars_disabled()
+    finally:
+        hub_utils.enable_progress_bars()

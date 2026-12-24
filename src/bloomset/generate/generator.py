@@ -3,7 +3,9 @@ from pathlib import Path
 from typing import Any
 
 from bloomset.config import GenerateConfig
+from bloomset.constants import STAGE_GENERATE
 from bloomset.models.base import IBaseModel
+from bloomset.progress import Reporter
 from bloomset.store import IArtifactStore
 
 
@@ -14,11 +16,13 @@ class SampleGenerator:
         store: IArtifactStore,
         config: GenerateConfig,
         model_name: str,
+        reporter: Reporter | None = None,
     ) -> None:
         self.model = model
         self.store = store
         self.config = config
         self.model_name = model_name
+        self.reporter = reporter or Reporter()
 
     def generate(self, per_class: int) -> Path:
         config, store = self.config, self.store
@@ -35,7 +39,12 @@ class SampleGenerator:
 
         samples_dir.mkdir(parents=True, exist_ok=True)
         batch_index = 0
-        with store.samples_metadata_path.open("w", encoding="utf-8") as meta:
+        with (
+            store.samples_metadata_path.open("w", encoding="utf-8") as meta,
+            self.reporter.bar(
+                STAGE_GENERATE, per_class * len(classes), "images"
+            ) as advance,
+        ):
             for label, (class_name, text) in sorted(classes.items()):
                 for start in range(0, per_class, config.batch_size):
                     count = min(config.batch_size, per_class - start)
@@ -45,6 +54,7 @@ class SampleGenerator:
                     for row in rows:
                         meta.write(json.dumps(row, ensure_ascii=False) + "\n")
                     meta.flush()
+                    advance(f"class {class_name}", count)
                     batch_index += 1
         return samples_dir
 

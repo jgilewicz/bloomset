@@ -13,19 +13,28 @@ from bloomset.constants import (
     CACHE_BATCH_SIZE,
     CACHE_GPU_MAX_BYTES,
     FINETUNE_CONFIG_NAME,
+    LOSS_SMOOTHING,
+    STAGE_ENCODE,
+    STAGE_FINETUNE,
 )
 from bloomset.finetune.cache import TrainingCache
 from bloomset.models.base import IBaseModel
+from bloomset.progress import Reporter
 from bloomset.store import IArtifactStore
 
 
 class Trainer:
     def __init__(
-        self, model: IBaseModel, store: IArtifactStore, config: FinetuneConfig
+        self,
+        model: IBaseModel,
+        store: IArtifactStore,
+        config: FinetuneConfig,
+        reporter: Reporter | None = None,
     ) -> None:
         self.model = model
         self.store = store
         self.config = config
+        self.reporter = reporter or Reporter()
 
     def train(self) -> Path:
         config, store = self.config, self.store
@@ -45,7 +54,11 @@ class Trainer:
             self.model.prepare_encoding()
             if on_cuda:
                 torch.cuda.reset_peak_memory_stats(device)
-            cache = self._build_cache(rows)
+            with self.reporter.stage(STAGE_ENCODE) as stage:
+                cache = self._build_cache(rows)
+                stage.detail = (
+                    f"{len(rows)} images, {len(cache.embeds)} captions"
+                )
             cache_peak = self._peak_gb(device) if on_cuda else None
             self.model.prepare_training()
             if cache.nbytes <= CACHE_GPU_MAX_BYTES:
@@ -53,7 +66,9 @@ class Trainer:
             if on_cuda:
                 torch.cuda.reset_peak_memory_stats(device)
             adapter_dir.mkdir(parents=True, exist_ok=True)
-            self._run_loop(cache, optimizer, device, cache_peak)
+            loop_peak = self._run_loop(cache, optimizer, device, cache_peak)
+            if cache_peak is not None and loop_peak is not None:
+                self.reporter.peak_vram_gb = max(cache_peak, loop_peak)
         finally:
             self.model.restore()
 
@@ -110,10 +125,15 @@ class Trainer:
         optimizer: torch.optim.Optimizer,
         device: torch.device,
         cache_peak: float | None,
-    ) -> None:
+    ) -> float | None:
         config = self.config
+        loop_peak: float | None = None
         sampler = torch.Generator().manual_seed(config.seed)
-        with self.store.loss_log_path.open("w", encoding="utf-8") as log:
+        smoothed: float | None = None
+        with (
+            self.store.loss_log_path.open("w", encoding="utf-8") as log,
+            self.reporter.bar(STAGE_FINETUNE, config.steps) as advance,
+        ):
             for step in range(config.steps):
                 start = self._now(device)
                 picks = torch.randint(
@@ -133,9 +153,18 @@ class Trainer:
                 }
                 if cache_peak is not None and step == config.steps - 1:
                     record["peak_vram_cache_gb"] = cache_peak
-                    record["peak_vram_gb"] = self._peak_gb(device)
+                    loop_peak = self._peak_gb(device)
+                    record["peak_vram_gb"] = loop_peak
                 log.write(json.dumps(record) + "\n")
                 log.flush()
+                smoothed = (
+                    record["loss"]
+                    if smoothed is None
+                    else LOSS_SMOOTHING * smoothed
+                    + (1 - LOSS_SMOOTHING) * record["loss"]
+                )
+                advance(f"loss {smoothed:.4f}", 1)
+        return loop_peak
 
     def _build_cache(self, rows: list[dict[str, Any]]) -> TrainingCache:
         step = CACHE_BATCH_SIZE
